@@ -4,12 +4,8 @@ import { Menu, X, Sun, Moon, ArrowUpRight } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext.jsx";
 
 const navigation = [
+  { label: "Home", path: "/" },
   { label: "About", path: "/about" },
-  { label: "Projects", path: "/projects" },
-  { label: "Research", path: "/research" },
-  { label: "Journey", path: "/journey" },
-  { label: "Journal", path: "/journal" },
-  { label: "Contact", path: "/contact" },
 ];
 
 function Navbar() {
