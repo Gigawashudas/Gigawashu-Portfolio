@@ -5,7 +5,7 @@ function BrandLogo({ className = "", markSize = 48, showWordmark = true }) {
     <Link
       to="/"
       aria-label="Gigawashu — Home"
-      className={`inline-flex items-center gap-3 ${className}`}
+      className={`inline-flex items-center gap-3 text-accent ${className}`}
     >
       <svg
         width={markSize}
@@ -14,7 +14,7 @@ function BrandLogo({ className = "", markSize = 48, showWordmark = true }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0 text-accent"
+        className="shrink-0"
       >
         <path
           d="M78.28 21.72 A40 40 0 1 0 78.28 78.28"
@@ -32,7 +32,7 @@ function BrandLogo({ className = "", markSize = 48, showWordmark = true }) {
       </svg>
 
       {showWordmark && (
-        <span className="font-heading text-sm font-semibold tracking-[0.19em] text-text-primary">
+        <span className="font-heading text-sm font-semibold tracking-[0.19em] ">
           GIGAWASHU
         </span>
       )}
