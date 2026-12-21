@@ -58,9 +58,7 @@ function Navbar() {
               <span className="relative">
                 {item.label}
                 <span
-                  className={`absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100 ${
-                    isActive ? "hidden" : ""
-                  }`}
+                  className="absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100"
                 />
               </span>
             </NavLink>
