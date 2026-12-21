@@ -38,10 +38,8 @@ function Navbar() {
         aria-label="Main navigation"
         className="page-container relative flex min-h-20 items-center justify-center"
       >
-        <div
-          className="relative hidden w-40 grid-cols-2 items-center md:grid"
-          data-active={isAboutActive ? "about" : "home"}
-        >
+        {/* Desktop Navigation */}
+        <div className="relative hidden w-40 grid-cols-2 items-center md:grid">
           {navigation.map((item) => (
             <NavLink
               key={item.path}
@@ -55,15 +53,24 @@ function Navbar() {
                 }`
               }
             >
-              <span className="relative">
-                {item.label}
-                <span
-                  className="absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100"
-                />
-              </span>
+              {({ isActive }) => (
+                <span className="relative px-1">
+                  {item.label}
+
+                  {/* Hover Indicator */}
+                  <span
+                    className={`absolute -bottom-1 left-0 h-px w-full origin-left bg-accent transition-transform duration-300 ease-out ${
+                      isActive
+                        ? "scale-x-0"
+                        : "scale-x-0 group-hover:scale-x-100"
+                    }`}
+                  />
+                </span>
+              )}
             </NavLink>
           ))}
 
+          {/* Active Sliding Indicator */}
           <span
             aria-hidden="true"
             className={`pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/2 rounded-full bg-accent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -72,12 +79,13 @@ function Navbar() {
           />
         </div>
 
+        {/* Theme and Mobile Controls */}
         <div className="absolute right-0 flex items-center gap-3">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            className="interactive-transition p-2 text-text-secondary hover:text-text-primary"
+            className="interactive-transition p-2 text-text-secondary hover:text-text-primary active:scale-90"
           >
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>
@@ -88,13 +96,14 @@ function Navbar() {
             aria-label={menuOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
-            className="p-2 text-text-primary md:hidden"
+            className="p-2 text-text-primary transition-transform duration-200 active:scale-90 md:hidden"
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
 
+      {/* Mobile Navigation */}
       {menuOpen && (
         <div
           id="mobile-navigation"
@@ -108,16 +117,19 @@ function Navbar() {
                 end={item.path === "/"}
                 onClick={closeMenu}
                 className={({ isActive }) =>
-                  `flex items-center justify-between font-heading text-base font-medium transition-colors duration-300 ${
+                  `group flex items-center justify-between border-l-2 pl-4 font-heading text-base font-medium transition-all duration-300 active:scale-[0.98] ${
                     isActive
-                      ? "text-text-primary"
-                      : "text-text-muted hover:text-text-primary"
+                      ? "border-accent text-text-primary"
+                      : "border-transparent text-text-muted hover:border-accent hover:text-accent"
                   }`
                 }
                 style={{ transitionDelay: `${index * 35}ms` }}
               >
                 {item.label}
-                <ArrowUpRight size={17} />
+                <ArrowUpRight
+                  size={17}
+                  className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                />
               </NavLink>
             ))}
           </div>
