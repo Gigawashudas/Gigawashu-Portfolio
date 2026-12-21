@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap");
 @import "tailwindcss";
 @import "./styles/motion.css";
 
@@ -157,4 +158,9 @@ svg {
 @utility editorial-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+
+.font-black-ops {
+  font-family: "Black Ops One", cursive;
 }
