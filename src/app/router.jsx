@@ -1,0 +1,30 @@
+import { createBrowserRouter } from 'react-router-dom'
+import AppLayout from './AppLayout.jsx'
+
+import Home from '../pages/Home.jsx'
+import About from '../pages/About.jsx'
+import Projects from '../pages/Projects.jsx'
+import Research from '../pages/Research.jsx'
+import Journey from '../pages/Journey.jsx'
+import Journal from '../pages/Journal.jsx'
+import Contact from '../pages/Contact.jsx'
+import NotFound from '../pages/NotFound.jsx'
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'about', element: <About /> },
+      { path: 'projects', element: <Projects /> },
+      { path: 'research', element: <Research /> },
+      { path: 'journey', element: <Journey /> },
+      { path: 'journal', element: <Journal /> },
+      { path: 'contact', element: <Contact /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+])
+
+export default router
