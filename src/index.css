@@ -15,6 +15,7 @@
   --text-muted: #858984;
 
   --border: #303432;
+  --accent: #858984;
 
   --selection-background: #B9B9B2;
   --selection-color: #090A0A;
@@ -33,6 +34,7 @@
   --text-muted: #777C77;
 
   --border: #D8D9D3;
+  --accent: #858984;
 
   --selection-background: #090A0A;
   --selection-color: #F0EFEA;
@@ -49,6 +51,7 @@
   --color-text-muted: var(--text-muted);
 
   --color-border: var(--border);
+  --color-accent: var(--accent);
 
   --font-display: "Cormorant Garamond", serif;
   --font-heading: "Manrope", sans-serif;
