@@ -48,14 +48,21 @@ function Navbar() {
               to={item.path}
               end={item.path === "/"}
               className={({ isActive }) =>
-                `relative z-10 flex justify-center py-3 font-body text-sm font-medium tracking-wide transition-colors duration-300 ${
+                `group relative z-10 flex justify-center py-3 font-body text-sm font-medium tracking-wide transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-95 ${
                   isActive
                     ? "text-text-primary"
-                    : "text-text-muted hover:text-text-primary"
+                    : "text-text-muted hover:text-accent"
                 }`
               }
             >
-              {item.label}
+              <span className="relative">
+                {item.label}
+                <span
+                  className={`absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100 ${
+                    isActive ? "hidden" : ""
+                  }`}
+                />
+              </span>
             </NavLink>
           ))}
 
