@@ -1,11 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link } from 'react-router-dom'
 
-function BrandLogo({ className = "", markSize = 48, showWordmark = true }) {
+function BrandLogo({ className = '', markSize = 48, showWordmark = true }) {
   return (
     <Link
       to="/"
       aria-label="Gigawashu — Home"
-      className={`inline-flex items-center gap-3 text-accent ${className}`}
+      className={`inline-flex items-center gap-3 ${className} text-accent`}
     >
       <svg
         width={markSize}
@@ -32,12 +32,12 @@ function BrandLogo({ className = "", markSize = 48, showWordmark = true }) {
       </svg>
 
       {showWordmark && (
-        <span className="font-heading text-sm font-semibold tracking-[0.19em] ">
+        <span className="font-heading text-sm font-semibold tracking-[0.19em]">
           GIGAWASHU
         </span>
       )}
     </Link>
-  );
+  )
 }
 
-export default BrandLogo;
+export default BrandLogo
