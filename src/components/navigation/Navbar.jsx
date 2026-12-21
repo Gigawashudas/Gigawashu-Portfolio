@@ -39,9 +39,9 @@ function Navbar() {
     <header className="relative z-50 border-b border-border bg-background">
       <nav
         aria-label="Main navigation"
-        className="page-container flex min-h-20 items-center justify-between"
+        className="page-container relative flex min-h-20 items-center justify-center"
       >
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="flex items-center justify-center gap-8">
           {navigation.map((item) => (
             <NavLink
               key={item.path}
@@ -60,7 +60,7 @@ function Navbar() {
           ))}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="absolute right-0 flex items-center gap-3">
           <button
             type="button"
             onClick={toggleTheme}
