@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@import "./styles/motion.css";
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #090A0A;
+  --surface: #171919;
+  --surface-elevated: #202323;
+  --surface-hover: #252928;
+
+  --text-primary: #F0EFEA;
+  --text-secondary: #B9B9B2;
+  --text-muted: #858984;
+
+  --border: #303432;
+
+  --selection-background: #B9B9B2;
+  --selection-color: #090A0A;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #F0EFEA;
+  --surface: #FAF9F6;
+  --surface-elevated: #E7E6E0;
+  --surface-hover: #E5E5DF;
+
+  --text-primary: #090A0A;
+  --text-secondary: #4D5250;
+  --text-muted: #777C77;
+
+  --border: #D8D9D3;
+
+  --selection-background: #090A0A;
+  --selection-color: #F0EFEA;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-border: var(--border);
+
+  --font-display: "Cormorant Garamond", serif;
+  --font-heading: "Manrope", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  background: var(--background);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: "Inter", sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition:
+    background-color 300ms ease,
+    color 300ms ease;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+video,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+::selection {
+  background: var(--selection-background);
+  color: var(--selection-color);
+}
+
+:focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 4px;
+}
+
+.display-font {
+  font-family: "Cormorant Garamond", serif;
+}
+
+.heading-font {
+  font-family: "Manrope", sans-serif;
+}
+
+.body-font {
+  font-family: "Inter", sans-serif;
+}
+
+.mono-font {
+  font-family: "IBM Plex Mono", monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@utility page-container {
+  width: min(100% - 3rem, 90rem);
+  margin-inline: auto;
+}
+
+@utility section-padding {
+  padding-inline: clamp(1.5rem, 5vw, 5rem);
+}
+
+@utility editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+
+
