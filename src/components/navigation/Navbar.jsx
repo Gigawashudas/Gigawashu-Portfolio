@@ -36,7 +36,7 @@ function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="relative z-50 border-b border-border bg-background">
+    <header className="sticky top-0 z-50 border-b border-border bg-background">
       <nav
         aria-label="Main navigation"
         className="page-container relative flex min-h-20 items-center justify-center"
