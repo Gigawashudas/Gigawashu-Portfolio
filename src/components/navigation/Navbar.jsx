@@ -47,12 +47,11 @@ function Navbar() {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `relative py-2 font-body text-xs transition-colors
- after:absolute after:bottom-0 after:left-0 after:h-px after:w-full
- after:origin-left after:bg-text-primary after:transition-transform
- after:duration-300 ${
-   isActive ? "text-text-primary" : "text-text-muted hover:text-text-primary"
- }`
+                `py-2 font-body text-sm font-medium tracking-wide transition-colors ${
+                  isActive
+                    ? "text-text-primary"
+                    : "text-text-muted hover:text-text-primary"
+                }`
               }
             >
               {item.label}
@@ -95,7 +94,7 @@ function Navbar() {
                 to={item.path}
                 onClick={closeMenu}
                 className={({ isActive }) =>
-                  `flex items-center justify-between font-heading text-2xl ${
+                  `flex items-center justify-between font-heading text-base font-medium ${
                     isActive ? "text-text-primary" : "text-text-muted"
                   }`
                 }
