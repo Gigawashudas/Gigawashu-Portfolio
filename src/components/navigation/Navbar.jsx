@@ -53,7 +53,15 @@ function Navbar() {
               {item.label}
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-1/2 h-[2px] w-full -translate-x-1/2 scale-x-0 rounded-full bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100"
+                className={`absolute bottom-0 left-1/2 h-[2px] w-full -translate-x-1/2 rounded-full bg-accent transition-transform duration-300 ease-out ${
+                  item.path === "/"
+                    ? location.pathname === "/"
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100"
+                    : location.pathname.startsWith(item.path)
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100"
+                }`}
               />
             </NavLink>
           ))}
