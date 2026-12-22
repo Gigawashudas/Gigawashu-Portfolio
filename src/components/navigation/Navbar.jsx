@@ -43,7 +43,7 @@ function Navbar() {
               to={item.path}
               end={item.path === "/"}
               className={({ isActive }) =>
-                `font-body text-sm tracking-wide transition-colors duration-200 ${
+                `group relative py-2 font-body text-sm tracking-wide transition-colors duration-200 ${
                   isActive
                     ? "font-semibold text-text-primary"
                     : "font-medium text-text-muted hover:text-text-primary"
@@ -51,6 +51,10 @@ function Navbar() {
               }
             >
               {item.label}
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 left-1/2 h-[2px] w-full -translate-x-1/2 scale-x-0 rounded-full bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100"
+              />
             </NavLink>
           ))}
         </div>
