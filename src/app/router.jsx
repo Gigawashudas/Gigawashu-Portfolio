@@ -14,6 +14,7 @@ import AdminLogin from '../admin/AdminLogin.jsx'
 import AdminGuard from '../admin/AdminGuard.jsx'
 import AdminLayout from '../admin/AdminLayout.jsx'
 import AdminDashboard from '../admin/AdminDashboard.jsx'
+import AdminGoals from '../admin/AdminGoals.jsx'
 
 const router = createBrowserRouter([
   {
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { index: true, element: <AdminDashboard /> },
+          { path: 'goals', element: <AdminGoals /> },
         ],
       },
     ],
