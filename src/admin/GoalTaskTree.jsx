@@ -179,27 +179,21 @@ function TaskBranch({
               <span className="mt-0.5 block w-[17px] shrink-0" />
             )}
 
-            <button
-              type="button"
-              onClick={() => !hasChildren && onToggle(task)}
-              disabled={hasChildren || busyTaskId === task.id}
-              title={
-                hasChildren
-                  ? 'Parent task status is managed automatically'
-                  : completed
-                    ? 'Mark as pending'
-                    : 'Mark as completed'
-              }
-              className={`mt-0.5 shrink-0 ${
-                hasChildren
-                  ? 'cursor-not-allowed text-neutral-600'
-                  : completed
+            {!hasChildren && (
+              <button
+                type="button"
+                onClick={() => onToggle(task)}
+                disabled={busyTaskId === task.id}
+                title={completed ? 'Reopen task' : 'Complete task'}
+                className={`mt-0.5 shrink-0 ${
+                  completed
                     ? 'text-red-400 hover:text-red-300'
                     : 'text-neutral-500 hover:text-red-400'
-              }`}
-            >
-              {completed ? <Check size={17} /> : <Circle size={17} />}
-            </button>
+                }`}
+              >
+                {completed ? <Check size={17} /> : <Circle size={17} />}
+              </button>
+            )}
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
