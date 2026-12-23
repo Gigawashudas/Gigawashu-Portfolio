@@ -4,6 +4,7 @@ import AppLayout from './AppLayout.jsx'
 import Home from '../pages/Home.jsx'
 import About from '../pages/About.jsx'
 import Projects from '../pages/Projects.jsx'
+import ProjectDetails from '../pages/ProjectDetails.jsx'
 import Research from '../pages/Research.jsx'
 import Journey from '../pages/Journey.jsx'
 import Journal from '../pages/Journal.jsx'
@@ -29,6 +30,7 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'about', element: <About /> },
       { path: 'projects', element: <Projects /> },
+      { path: 'projects/:slug', element: <ProjectDetails /> },
       { path: 'academic-events', element: <AcademicEvents /> },
       { path: 'academic-events/:slug', element: <AcademicEventDetails /> },
       { path: 'research', element: <Research /> },
