@@ -128,6 +128,15 @@ function getLeafStats(tasks) {
   return { total, completed }
 }
 
+function formatDhakaDate(value) {
+  if (!value) return 'Not recorded'
+  return new Intl.DateTimeFormat('en-BD', {
+    timeZone: 'Asia/Dhaka',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
 function TaskBranch({
   task,
   depth = 0,
@@ -136,10 +145,14 @@ function TaskBranch({
   onDelete,
   onToggle,
   busyTaskId,
+  activityEntries = [],
 }) {
   const [expanded, setExpanded] = useState(true)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const hasChildren = task.children.length > 0
   const completed = task.status === 'completed'
+  const completionCount = activityEntries.filter((entry) => entry.event_type === 'completed').length
+  const reopenCount = activityEntries.filter((entry) => entry.event_type === 'reopened').length
 
   const progress = useMemo(() => getLeafStats([task]), [task])
 
@@ -235,6 +248,16 @@ function TaskBranch({
           <div className="flex shrink-0 flex-wrap items-center gap-1 pl-8 sm:pl-0">
             <button
               type="button"
+              onClick={() => setDetailsOpen((value) => !value)}
+              aria-expanded={detailsOpen}
+              className="inline-flex items-center gap-1.5 border border-neutral-800 px-2.5 py-2 text-xs text-neutral-400 transition hover:border-neutral-600 hover:text-white"
+            >
+              {detailsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              Details
+            </button>
+
+            <button
+              type="button"
               onClick={() => onAddChild(task)}
               title="Add subtask"
               aria-label={`Add subtask to ${task.title}`}
@@ -267,6 +290,64 @@ function TaskBranch({
         </div>
       </article>
 
+      {detailsOpen && (
+        <section className="mt-2 border border-neutral-800 bg-[#0d0f0f] p-4">
+          <h5 className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+            Task Details & Activity
+          </h5>
+
+          <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+            <div>
+              <p className="text-neutral-600">Created</p>
+              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.created_at)}</p>
+            </div>
+            <div>
+              <p className="text-neutral-600">Last updated</p>
+              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.updated_at)}</p>
+            </div>
+            <div>
+              <p className="text-neutral-600">Current completion timestamp</p>
+              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.completed_at)}</p>
+            </div>
+            <div>
+              <p className="text-neutral-600">Completion / Reopen totals</p>
+              <p className="mt-1 text-neutral-300">
+                {completionCount} completions · {reopenCount} reopens
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 border-t border-neutral-800 pt-3">
+            <p className="text-xs font-medium text-neutral-400">Permanent activity history</p>
+            {activityEntries.length === 0 ? (
+              <p className="mt-2 text-xs text-neutral-600">No activity recorded yet.</p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {activityEntries.map((entry) => (
+                  <li key={entry.id} className="flex gap-3 text-xs">
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
+                    <div className="min-w-0">
+                      <p className="text-neutral-300">
+                        {({
+                          created: 'Task created',
+                          updated: 'Task details updated',
+                          completed: 'Task completed',
+                          reopened: 'Task reopened',
+                          status_changed: 'Task status changed',
+                        })[entry.event_type] ?? entry.event_type}
+                      </p>
+                      <p className="mt-1 text-neutral-600">
+                        {formatDhakaDate(entry.occurred_at)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
+      )}
+
       {hasChildren && expanded && (
         <div className="mt-2 space-y-2 border-l border-neutral-800 pl-2">
           {task.children.map((child) => (
@@ -279,6 +360,7 @@ function TaskBranch({
               onDelete={onDelete}
               onToggle={onToggle}
               busyTaskId={busyTaskId}
+              activityEntries={activityEntries}
             />
           ))}
         </div>
@@ -297,6 +379,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
   const [editingTask, setEditingTask] = useState(null)
   const [parentTask, setParentTask] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [statusTarget, setStatusTarget] = useState(null)
+  const [activityByTask, setActivityByTask] = useState({})
 
   const loadTasks = useCallback(async () => {
     if (!goalId) {
@@ -321,13 +405,31 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
     if (!taskIds.length) {
       setTasks([])
+      setActivityByTask({})
       setLoading(false)
       return
     }
 
+    const { data: activityData, error: activityError } = await supabase
+      .from('task_activity_entries')
+      .select('id, task_id, event_type, details, occurred_at')
+      .in('task_id', taskIds)
+      .order('occurred_at', { ascending: false })
+
+    if (activityError) {
+      showToast('error', `Could not load task activity: ${activityError.message}`)
+    } else {
+      const grouped = {}
+      for (const entry of activityData ?? []) {
+        if (!grouped[entry.task_id]) grouped[entry.task_id] = []
+        grouped[entry.task_id].push(entry)
+      }
+      setActivityByTask(grouped)
+    }
+
     const { data, error: taskError } = await supabase
       .from('tasks')
-      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at')
+      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
       .in('id', taskIds)
       .order('sort_order', { ascending: true })
 
@@ -419,11 +521,17 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     await loadTasks()
   }
 
-  async function toggleTask(task) {
+  function toggleTask(task) {
     if (archived || tasks.some((item) => item.parent_task_id === task.id)) return
+    setStatusTarget(task)
+  }
 
-    setBusyTaskId(task.id)
+  async function confirmTaskStatusChange() {
+    if (!statusTarget || archived) return
+
+    const task = statusTarget
     const nextStatus = task.status === 'completed' ? 'pending' : 'completed'
+    setBusyTaskId(task.id)
 
     const { error: updateError } = await supabase
       .from('tasks')
@@ -433,14 +541,15 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       })
       .eq('id', task.id)
 
+    setBusyTaskId('')
     if (updateError) {
       showToast('error', updateError.message)
-    } else {
-      showToast('success', nextStatus === 'completed' ? 'Task completed.' : 'Task reopened.')
-      await loadTasks()
+      return
     }
 
-    setBusyTaskId('')
+    setStatusTarget(null)
+    showToast('success', nextStatus === 'completed' ? 'Task completed.' : 'Task reopened.')
+    await loadTasks()
   }
 
   function deleteTask(task) {
@@ -552,6 +661,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 onDelete={deleteTask}
                 onToggle={toggleTask}
                 busyTaskId={busyTaskId}
+                activityEntries={activityByTask[task.id] ?? []}
               />
             ))}
           </div>
@@ -578,6 +688,53 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           saving={saving}
         />
       )}
+      {statusTarget && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busyTaskId) setStatusTarget(null)
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="task-status-title"
+            className="w-full max-w-md border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-950/40 text-red-400">
+              {statusTarget.status === 'completed' ? <RefreshCw size={20} /> : <Check size={20} />}
+            </div>
+            <h3 id="task-status-title" className="mt-5 text-lg font-semibold text-white">
+              {statusTarget.status === 'completed' ? 'Reopen this task?' : 'Complete this task?'}
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-neutral-400">
+              {statusTarget.status === 'completed'
+                ? `Reopen "${statusTarget.title}"? Its previous completion history will be preserved.`
+                : `Mark "${statusTarget.title}" as completed? This completion will be added to its permanent activity history.`}
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={Boolean(busyTaskId)}
+                onClick={() => setStatusTarget(null)}
+                className="border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300 hover:border-neutral-500 hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyTaskId)}
+                onClick={confirmTaskStatusChange}
+                className="flex items-center gap-2 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {busyTaskId === statusTarget.id ? 'Updating...' : statusTarget.status === 'completed' ? 'Reopen Task' : 'Complete Task'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {deleteTarget && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
