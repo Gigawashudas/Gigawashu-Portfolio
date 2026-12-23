@@ -1,47 +1,55 @@
+import "../styles/hero-motion.css"
+
+const name = "Gigawashu Das"
+
 function Home() {
   return (
-    <section className="flex min-h-[calc(100svh-5rem)] items-center px-6 sm:px-10 lg:px-16">
-      <div className="flex w-full max-w-7xl flex-col items-start gap-6">
+    <section className="flex h-[calc(100svh-5rem)] max-h-[calc(100svh-5rem)] flex-col justify-between overflow-hidden px-6 py-8 sm:px-10 sm:py-10 lg:px-16">
+      <p className="hero-signature font-mono text-xs tracking-[0.2em] text-text-secondary">
+        <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#E32636]" />
+        A LITTLE SPACE ON THE INTERNET
+      </p>
 
-        <p className="font-mono text-xs tracking-[0.2em] text-text-secondary">
-          A LITTLE SPACE ON THE INTERNET
-        </p>
+      <div className="flex w-full max-w-7xl flex-col items-start gap-5">
+        <h1
+          aria-label={name}
+          className="whitespace-nowrap font-black-ops text-[clamp(1.65rem,7.5vw,7rem)] leading-tight tracking-normal text-text-primary"
+        >
+          {Array.from(name).map((letter, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              className="hero-letter inline-block"
+              style={{ animationDelay: `${index * 45}ms` }}
+            >
+              {letter === " " ? "\u00A0" : letter}
+            </span>
+          ))}
+        </h1>
 
-        <div className="space-y-5">
-          <h1 className="font-black-ops whitespace-nowrap text-[clamp(1.65rem,7.5vw,7rem)] leading-tight tracking-normal text-text-primary">
-            Gigawashu Das
-          </h1>
-
-          <p className="text-lg font-medium text-[#E32636] sm:text-xl lg:text-2xl">
+        <div className="space-y-4">
+          <p className="hero-tagline text-lg font-medium text-[#E32636] sm:text-xl lg:text-2xl">
             Notes from my side of the world.
           </p>
 
-          <p className="max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
+          <p className="hero-intro max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
             An open window into a mind that never quite stops wandering.
           </p>
         </div>
+      </div>
 
-        <p className="max-w-xl font-serif text-lg italic text-text-secondary sm:text-xl">
-          “Collecting moments, questions, and everything in between.”
+      <div className="hero-footer flex flex-wrap items-center justify-between gap-4">
+        <p className="font-mono text-[10px] tracking-widest text-text-secondary sm:text-xs">
+          THOUGHTS <span className="text-[#E32636]">·</span>{" "}
+          EXPERIENCES <span className="text-[#E32636]">·</span>{" "}
+          LEARNING <span className="text-[#E32636]">·</span>{" "}
+          CREATIVITY
         </p>
 
-        <div className="flex flex-wrap gap-x-3 gap-y-2 font-mono text-[10px] tracking-widest text-text-secondary sm:text-xs">
-          <span>THOUGHTS</span>
-          <span className="text-[#E32636]">·</span>
-          <span>EXPERIENCES</span>
-          <span className="text-[#E32636]">·</span>
-          <span>LEARNING</span>
-          <span className="text-[#E32636]">·</span>
-          <span>CREATIVITY</span>
-        </div>
-
-        <div className="pt-8">
-          <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-text-secondary">
-            <span className="text-[#E32636]">↓</span>
-            SCROLL TO EXPLORE
-          </p>
-        </div>
-
+        <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-text-secondary">
+          <span className="hero-scroll-arrow text-[#E32636]">↓</span>
+          SCROLL TO EXPLORE
+        </p>
       </div>
     </section>
   )
