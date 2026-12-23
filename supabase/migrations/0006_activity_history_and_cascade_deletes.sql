@@ -55,20 +55,22 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed' THEN
-    NEW.completed_at := now();
-  ELSIF NEW.status IS DISTINCT FROM 'completed' THEN
-    NEW.completed_at := NULL;
-  END IF;
+    IF NEW.status = 'completed' THEN
+        IF TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'completed' THEN
+            NEW.completed_at := COALESCE(NEW.completed_at, now());
+        END IF;
+    ELSE
+        NEW.completed_at := NULL;
+    END IF;
 
-  RETURN NEW;
+    RETURN NEW;
 END;
 $$;
 
 DROP TRIGGER IF EXISTS set_goal_completion_timestamp_trigger ON public.goals;
 
-CREATE TRIGGER set_goal_completion_timestamp_trigger
-BEFORE UPDATE OF status ON public.goals
+CREATE TRIGGER goals_set_completion_timestamp
+BEFORE INSERT OR UPDATE ON public.goals
 FOR EACH ROW
 EXECUTE FUNCTION public.set_goal_completion_timestamp();
 
@@ -249,31 +251,12 @@ FOR EACH ROW
 EXECUTE FUNCTION public.delete_goal_related_records();
 
 -- Task deletion must cascade to its Journey history rather than leaving orphan records.
-DO $$
-DECLARE
-  constraint_name text;
-BEGIN
-  FOR constraint_name IN
-    SELECT con.conname
-    FROM pg_constraint con
-    JOIN pg_class tbl ON tbl.oid = con.conrelid
-    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-    WHERE ns.nspname = 'public'
-      AND tbl.relname = 'journey_entries'
-      AND con.contype = 'f'
-      AND con.conkey = ARRAY[
-        (SELECT attnum
-         FROM pg_attribute
-         WHERE attrelid = tbl.oid AND attname = 'task_id')
-      ]::smallint[]
-  LOOP
-    EXECUTE format(
-      'ALTER TABLE public.journey_entries DROP CONSTRAINT %I',
-      constraint_name
-    );
-  END LOOP;
-END;
-$$;
+ALTER TABLE public.journey_entries
+DROP CONSTRAINT IF EXISTS journey_entries_task_id_fkey;
+
+ALTER TABLE public.journey_entries
+ADD CONSTRAINT journey_entries_task_id_fkey
+FOREIGN KEY (task_id) REFERENCES public.tasks(id) ON DELETE CASCADE;
 
 ALTER TABLE public.journey_entries
 ADD CONSTRAINT journey_entries_task_id_fkey
