@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { CalendarDays, CheckCircle2, Clock3, RefreshCw } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock3, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
 function formatJourneyDate(value) {
@@ -24,6 +24,7 @@ export default function Journey() {
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [expandedGoals, setExpandedGoals] = useState({})
 
   const loadJourney = useCallback(async () => {
     setLoading(true)
@@ -162,29 +163,48 @@ export default function Journey() {
           <div className={isAdmin ? "mt-8 space-y-10" : "mt-12 space-y-14 md:mt-16"}>
             {groupedHistory.map((goal, goalIndex) => (
               <section key={goal.id} className="relative">
-                <div className="flex flex-col gap-3 border-b border-neutral-800 pb-5 sm:flex-row sm:items-end sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-red-500">
-                      Goal {String(goalIndex + 1).padStart(2, '0')}
-                    </p>
-
-                    <h2 className="mt-3 text-xl font-semibold text-neutral-100 md:text-2xl">
-                      {goal.title}
-                    </h2>
-
-                    {goal.description && (
-                      <p className="mt-2 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-neutral-500">
-                        {goal.description}
-                      </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedGoals((current) => ({
+                      ...current,
+                      [goal.id]: !current[goal.id],
+                    }))
+                  }
+                  aria-expanded={Boolean(expandedGoals[goal.id])}
+                  className="flex w-full items-center justify-between gap-4 border-b border-neutral-800 pb-5 text-left transition hover:border-neutral-700"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {expandedGoals[goal.id] ? (
+                      <ChevronDown size={18} className="shrink-0 text-red-500" />
+                    ) : (
+                      <ChevronRight size={18} className="shrink-0 text-neutral-500" />
                     )}
+
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-red-500">
+                        Goal {String(goalIndex + 1).padStart(2, '0')}
+                      </p>
+
+                      <h2 className="mt-2 break-words text-xl font-semibold text-neutral-100 md:text-2xl">
+                        {goal.title}
+                      </h2>
+
+                      {goal.description && (
+                        <p className="mt-2 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-neutral-500">
+                          {goal.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <p className="shrink-0 text-xs text-neutral-500">
                     {goal.history.length}{' '}
                     {goal.history.length === 1 ? 'completion' : 'completions'}
                   </p>
-                </div>
+                </button>
 
+                {expandedGoals[goal.id] && (
                 <ol className="mt-6 space-y-0">
                   {goal.history.map((entry, index) => (
                     <li
@@ -223,6 +243,7 @@ export default function Journey() {
                     </li>
                   ))}
                 </ol>
+                )}
               </section>
             ))}
           </div>
