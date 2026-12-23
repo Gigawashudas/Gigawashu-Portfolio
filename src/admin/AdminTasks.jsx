@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Plus, Pencil, Trash2, ChevronDown, ChevronRight,
-  ListTodo, RefreshCw, Check, Circle, X,
+  ListTodo, RefreshCw, Check, Circle, X, Star,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
 function TaskForm({ initialValue, onSave, onClose, saving, title }) {
   const [taskTitle, setTaskTitle] = useState(initialValue?.title ?? '')
   const [description, setDescription] = useState(initialValue?.description ?? '')
+  const [priority, setPriority] = useState(initialValue?.priority ?? 1)
 
   function handleSubmit(event) {
     event.preventDefault()
     if (!taskTitle.trim()) return
-    onSave({ title: taskTitle.trim(), description: description.trim() })
+
+    onSave({
+      title: taskTitle.trim(),
+      description: description.trim(),
+      priority: Math.max(1, Math.floor(Number(priority) || 1)),
+    })
   }
 
   return (
@@ -51,6 +57,60 @@ function TaskForm({ initialValue, onSave, onClose, saving, title }) {
           placeholder="Add task details..."
           className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
         />
+
+        <div className="mt-5">
+          <label className="block text-xs font-medium text-neutral-400">
+            Priority
+          </label>
+
+          <div className="mt-2 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPriority((value) => Math.max(1, value - 1))}
+              disabled={priority <= 1}
+              aria-label="Decrease priority"
+              className="flex h-9 w-9 items-center justify-center border border-neutral-800 text-lg text-neutral-300 hover:border-red-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              −
+            </button>
+
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={priority}
+              onChange={(event) => {
+                const value = Number(event.target.value)
+                setPriority(
+                  event.target.value === ''
+                    ? 1
+                    : Math.max(1, Math.floor(value || 1)),
+                )
+              }}
+              aria-label="Priority star count"
+              className="w-20 border border-neutral-800 bg-[#090A0A] px-3 py-2 text-center text-sm tabular-nums outline-none focus:border-red-500"
+            />
+
+            <button
+              type="button"
+              onClick={() => setPriority((value) => value + 1)}
+              aria-label="Increase priority"
+              className="flex h-9 w-9 items-center justify-center border border-neutral-800 text-lg text-neutral-300 hover:border-red-900 hover:text-white"
+            >
+              +
+            </button>
+
+            <div className="flex flex-wrap items-center gap-0.5 text-yellow-500">
+              {Array.from({ length: priority }, (_, index) => (
+                <Star key={index} size={15} fill="currentColor" />
+              ))}
+            </div>
+          </div>
+
+          <p className="mt-2 text-[11px] text-neutral-600">
+            More stars mean higher priority. There is no maximum.
+          </p>
+        </div>
 
         <div className="mt-6 flex justify-end gap-3">
           <button
@@ -160,6 +220,22 @@ function TaskBranch({
                 <h4 className={`text-sm font-medium ${completed ? 'text-neutral-500 line-through' : 'text-neutral-200'}`}>
                   {task.title}
                 </h4>
+                <span
+                  className="inline-flex flex-wrap items-center gap-0.5 text-yellow-500"
+                  title={`${task.priority ?? 1} star priority`}
+                  aria-label={`${task.priority ?? 1} star priority`}
+                >
+                  {Array.from(
+                    { length: task.priority ?? 1 },
+                    (_, index) => (
+                      <Star
+                        key={index}
+                        size={12}
+                        fill="currentColor"
+                      />
+                    ),
+                  )}
+                </span>
                 <span className={`border px-2 py-0.5 text-[9px] uppercase tracking-wider ${
                   completed
                     ? 'border-red-900/50 text-red-400'
@@ -262,7 +338,11 @@ function buildTaskTree(tasks) {
   })
 
   function sortNodes(items) {
-    items.sort((a, b) => a.sort_order - b.sort_order)
+    items.sort(
+      (a, b) =>
+        (b.priority ?? 1) - (a.priority ?? 1) ||
+        a.sort_order - b.sort_order,
+    )
     items.forEach((item) => sortNodes(item.children))
   }
 
@@ -357,7 +437,7 @@ export default function AdminTasks() {
 
     const { data, error: taskError } = await supabase
       .from('tasks')
-      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at')
+      .select('id, title, description, parent_task_id, status, priority, sort_order, completed_at, created_at')
       .in('id', taskIds)
       .order('sort_order', { ascending: true })
 
