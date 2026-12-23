@@ -48,6 +48,7 @@ const router = createBrowserRouter([
           { path: 'goals', element: <AdminGoals /> },
           { path: 'goals/:goalId', element: <AdminGoalDetails /> },
           { path: 'goals/:goalId/tasks/:taskId', element: <AdminTaskDetails /> },
+          { path: 'journey', element: <Journey /> },
         ],
       },
     ],
