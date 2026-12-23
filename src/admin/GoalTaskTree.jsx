@@ -296,6 +296,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
   const [formOpen, setFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
   const [parentTask, setParentTask] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   const loadTasks = useCallback(async () => {
     if (!goalId) {
@@ -442,26 +443,38 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     setBusyTaskId('')
   }
 
-  async function deleteTask(task) {
+  function deleteTask(task) {
     if (archived) return
+    setDeleteTarget(task)
+  }
 
+  async function confirmDeleteTask() {
+    if (!deleteTarget || archived) return
+
+    const task = deleteTarget
     const hasChildren = tasks.some((item) => item.parent_task_id === task.id)
-    const message = hasChildren
-      ? `Delete "${task.title}" and all its nested tasks? This cannot be undone.`
-      : `Delete "${task.title}"? This cannot be undone.`
 
-    if (!window.confirm(message)) return
+    setBusyTaskId(task.id)
+
     const { error: deleteError } = await supabase
       .from('tasks')
       .delete()
       .eq('id', task.id)
+
+    setBusyTaskId('')
 
     if (deleteError) {
       showToast('error', deleteError.message)
       return
     }
 
-    showToast('success', hasChildren ? 'Task and its nested tasks deleted.' : 'Task deleted.')
+    setDeleteTarget(null)
+    showToast(
+      'success',
+      hasChildren
+        ? 'Task and its nested tasks deleted.'
+        : 'Task deleted.',
+    )
     await loadTasks()
   }
 
@@ -565,6 +578,70 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           saving={saving}
         />
       )}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busyTaskId) {
+              setDeleteTarget(null)
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-task-title"
+            aria-describedby="delete-task-description"
+            className="w-full max-w-md border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-950/60 text-red-400">
+              <Trash2 size={21} />
+            </div>
+
+            <h3 id="delete-task-title" className="mt-5 text-lg font-semibold text-white">
+              Delete this task?
+            </h3>
+
+            <p className="mt-2 break-words text-sm text-neutral-400">
+              You are about to permanently delete
+              <span className="font-semibold text-neutral-200"> "{deleteTarget.title}"</span>.
+            </p>
+
+            {tasks.some((item) => item.parent_task_id === deleteTarget.id) && (
+              <p className="mt-3 border border-red-900/50 bg-red-950/20 p-3 text-xs leading-5 text-red-300">
+                This task has nested subtasks. All of its nested tasks will also be permanently deleted.
+              </p>
+            )}
+
+            <p id="delete-task-description" className="mt-3 text-xs text-neutral-500">
+              This action cannot be undone.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={Boolean(busyTaskId)}
+                onClick={() => setDeleteTarget(null)}
+                className="border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300 transition hover:border-neutral-500 hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(busyTaskId)}
+                onClick={confirmDeleteTask}
+                className="flex items-center gap-2 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 size={15} />
+                {busyTaskId === deleteTarget.id ? 'Deleting...' : 'Delete Task'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
