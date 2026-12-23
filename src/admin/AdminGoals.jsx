@@ -11,7 +11,10 @@ import {
   EyeOff,
   Target,
   RefreshCw,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react'
+import GoalTaskTree from './GoalTaskTree.jsx'
 import { supabase } from '../lib/supabase.js'
 
 const emptyForm = {
@@ -176,6 +179,14 @@ export default function AdminGoals() {
   const [filter, setFilter] = useState('all')
   const [editingGoal, setEditingGoal] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [expandedGoals, setExpandedGoals] = useState({})
+
+  function toggleGoalExpanded(goalId) {
+    setExpandedGoals((current) => ({
+      ...current,
+      [goalId]: !current[goalId],
+    }))
+  }
 
   const loadGoals = useCallback(async () => {
     setLoading(true)
@@ -423,7 +434,18 @@ export default function AdminGoals() {
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold">{goal.title}</h3>
+                      <button
+                        type="button"
+                        onClick={() => toggleGoalExpanded(goal.id)}
+                        aria-expanded={Boolean(expandedGoals[goal.id])}
+                        aria-label={`${expandedGoals[goal.id] ? 'Collapse' : 'Expand'} ${goal.title}`}
+                        className="inline-flex items-center gap-2 text-left text-lg font-semibold transition hover:text-red-400"
+                      >
+                        {expandedGoals[goal.id]
+                          ? <ChevronDown size={17} className="shrink-0 text-red-400" />
+                          : <ChevronRight size={17} className="shrink-0 text-neutral-500" />}
+                        {goal.title}
+                      </button>
 
                       <span className={`border px-2 py-1 text-[10px] uppercase tracking-wider ${statusStyles[goal.status]}`}>
                         {statusLabels[goal.status]}
@@ -485,6 +507,13 @@ export default function AdminGoals() {
                     </button>
                   </div>
                 </div>
+
+                {expandedGoals[goal.id] && (
+                  <GoalTaskTree
+                    goalId={goal.id}
+                    archived={Boolean(goal.archived_at)}
+                  />
+                )}
               </article>
             ))}
           </div>
