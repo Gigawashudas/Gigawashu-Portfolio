@@ -9,6 +9,8 @@ import Journey from '../pages/Journey.jsx'
 import Journal from '../pages/Journal.jsx'
 import Contact from '../pages/Contact.jsx'
 import NotFound from '../pages/NotFound.jsx'
+import AcademicEvents from '../pages/AcademicEvents.jsx'
+import AcademicEventDetails from '../pages/AcademicEventDetails.jsx'
 
 import AdminLogin from '../admin/AdminLogin.jsx'
 import AdminGuard from '../admin/AdminGuard.jsx'
@@ -27,9 +29,10 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'about', element: <About /> },
       { path: 'projects', element: <Projects /> },
+      { path: 'academic-events', element: <AcademicEvents /> },
+      { path: 'academic-events/:slug', element: <AcademicEventDetails /> },
       { path: 'research', element: <Research /> },
       { path: 'journey', element: <Journey /> },
-          { path: 'academic-events', element: <AdminAcademicEvents /> },
       { path: 'journal', element: <Journal /> },
       { path: 'contact', element: <Contact /> },
       { path: '*', element: <NotFound /> },
@@ -50,6 +53,7 @@ const router = createBrowserRouter([
           { path: 'goals', element: <AdminGoals /> },
           { path: 'goals/:goalId', element: <AdminGoalDetails /> },
           { path: 'goals/:goalId/tasks/:taskId', element: <AdminTaskDetails /> },
+          { path: 'academic-events', element: <AdminAcademicEvents /> },
           { path: 'journey', element: <Journey /> },
         ],
       },
