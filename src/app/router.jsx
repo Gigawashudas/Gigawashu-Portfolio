@@ -10,6 +10,11 @@ import Journal from '../pages/Journal.jsx'
 import Contact from '../pages/Contact.jsx'
 import NotFound from '../pages/NotFound.jsx'
 
+import AdminLogin from '../admin/AdminLogin.jsx'
+import AdminGuard from '../admin/AdminGuard.jsx'
+import AdminLayout from '../admin/AdminLayout.jsx'
+import AdminDashboard from '../admin/AdminDashboard.jsx'
+
 const router = createBrowserRouter([
   {
     path: '/',
@@ -23,6 +28,22 @@ const router = createBrowserRouter([
       { path: 'journal', element: <Journal /> },
       { path: 'contact', element: <Contact /> },
       { path: '*', element: <NotFound /> },
+    ],
+  },
+  {
+    path: '/admin/login',
+    element: <AdminLogin />,
+  },
+  {
+    path: '/admin',
+    element: <AdminGuard />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <AdminDashboard /> },
+        ],
+      },
     ],
   },
 ])
