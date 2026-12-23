@@ -7,7 +7,7 @@ function Home() {
     <section className="flex h-[calc(100svh-5rem)] max-h-[calc(100svh-5rem)] flex-col justify-between overflow-hidden px-6 py-8 sm:px-10 sm:py-10 lg:px-16">
       <p className="hero-signature font-mono text-xs tracking-[0.2em] text-text-secondary">
         <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#E32636]" />
-        A LITTLE SPACE ON THE INTERNET
+        A MIND IN MOTION
       </p>
 
       <div className="flex w-full max-w-7xl flex-col items-start gap-5">
@@ -29,11 +29,11 @@ function Home() {
 
         <div className="space-y-4">
           <p className="hero-tagline text-lg font-medium text-[#E32636] sm:text-xl lg:text-2xl">
-            Notes from my side of the world.
+            Curiosity, translated into creation.
           </p>
 
           <p className="hero-intro max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
-            An open window into a mind that never quite stops wandering.
+            A living archive of ideas explored, problems solved, things built, and questions worth pursuing.
           </p>
         </div>
       </div>
