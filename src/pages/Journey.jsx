@@ -172,13 +172,13 @@ export default function Journey() {
                     }))
                   }
                   aria-expanded={Boolean(expandedGoals[goal.id])}
-                  className="flex w-full items-center justify-between gap-4 border-b border-neutral-800 pb-5 text-left transition hover:border-neutral-700"
+                  className={`group flex w-full items-center justify-between gap-4 border border-neutral-800 bg-[#101212] px-4 py-4 text-left transition-all duration-200 hover:border-red-500/50 hover:bg-[#151818] md:px-5 ${expandedGoals[goal.id] ? "border-red-500/40 bg-[#141616]" : ""}`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     {expandedGoals[goal.id] ? (
-                      <ChevronDown size={18} className="shrink-0 text-red-500" />
+                      <ChevronDown size={20} className="shrink-0 text-red-400" />
                     ) : (
-                      <ChevronRight size={18} className="shrink-0 text-neutral-500" />
+                      <ChevronRight size={20} className="shrink-0 text-neutral-400 transition group-hover:text-red-400" />
                     )}
 
                     <div className="min-w-0">
@@ -198,10 +198,13 @@ export default function Journey() {
                     </div>
                   </div>
 
-                  <p className="shrink-0 text-xs text-neutral-500">
+                  <div className="flex shrink-0 flex-col items-end gap-2">
                     {goal.history.length}{' '}
                     {goal.history.length === 1 ? 'completion' : 'completions'}
-                  </p>
+                    <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${expandedGoals[goal.id] ? "text-red-400" : "text-neutral-500 group-hover:text-neutral-300"}`}>
+                      {expandedGoals[goal.id] ? "Hide history" : "View history"}
+                    </span>
+                  </div>
                 </button>
 
                 {expandedGoals[goal.id] && (
