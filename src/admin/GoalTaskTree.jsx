@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Plus,
   Pencil,
@@ -139,6 +140,7 @@ function formatDhakaDate(value) {
 
 function TaskBranch({
   task,
+  goalId,
   depth = 0,
   onAddChild,
   onEdit,
@@ -148,7 +150,7 @@ function TaskBranch({
   activityEntries = [],
 }) {
   const [expanded, setExpanded] = useState(true)
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const navigate = useNavigate()
   const hasChildren = task.children.length > 0
   const completed = task.status === 'completed'
   const completionCount = activityEntries.filter((entry) => entry.event_type === 'completed').length
@@ -242,11 +244,10 @@ function TaskBranch({
           <div className="flex shrink-0 flex-wrap items-center gap-1 pl-8 sm:pl-0">
             <button
               type="button"
-              onClick={() => setDetailsOpen((value) => !value)}
-              aria-expanded={detailsOpen}
+              onClick={() => navigate(`/admin/goals/${goalId}/tasks/${task.id}`)}
               className="inline-flex items-center gap-1.5 border border-neutral-800 px-2.5 py-2 text-xs text-neutral-400 transition hover:border-neutral-600 hover:text-white"
             >
-              {detailsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              <ChevronRight size={13} />
               Details
             </button>
 
@@ -284,70 +285,13 @@ function TaskBranch({
         </div>
       </article>
 
-      {detailsOpen && (
-        <section className="mt-2 border border-neutral-800 bg-[#0d0f0f] p-4">
-          <h5 className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
-            Task Details & Activity
-          </h5>
-
-          <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
-            <div>
-              <p className="text-neutral-600">Created</p>
-              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.created_at)}</p>
-            </div>
-            <div>
-              <p className="text-neutral-600">Last updated</p>
-              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.updated_at)}</p>
-            </div>
-            <div>
-              <p className="text-neutral-600">Current completion timestamp</p>
-              <p className="mt-1 text-neutral-300">{formatDhakaDate(task.completed_at)}</p>
-            </div>
-            <div>
-              <p className="text-neutral-600">Completion / Reopen totals</p>
-              <p className="mt-1 text-neutral-300">
-                {completionCount} completions · {reopenCount} reopens
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 border-t border-neutral-800 pt-3">
-            <p className="text-xs font-medium text-neutral-400">Permanent activity history</p>
-            {activityEntries.length === 0 ? (
-              <p className="mt-2 text-xs text-neutral-600">No activity recorded yet.</p>
-            ) : (
-              <ol className="mt-3 space-y-3">
-                {activityEntries.map((entry) => (
-                  <li key={entry.id} className="flex gap-3 text-xs">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
-                    <div className="min-w-0">
-                      <p className="text-neutral-300">
-                        {({
-                          created: 'Task created',
-                          updated: 'Task details updated',
-                          completed: 'Task completed',
-                          reopened: 'Task reopened',
-                          status_changed: 'Task status changed',
-                        })[entry.event_type] ?? entry.event_type}
-                      </p>
-                      <p className="mt-1 text-neutral-600">
-                        {formatDhakaDate(entry.occurred_at)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        </section>
-      )}
-
       {hasChildren && expanded && (
         <div className="mt-2 space-y-2 border-l border-neutral-800 pl-2">
           {task.children.map((child) => (
             <TaskBranch
               key={child.id}
               task={child}
+              goalId={goalId}
               depth={depth + 1}
               onAddChild={onAddChild}
               onEdit={onEdit}
@@ -650,6 +594,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
               <TaskBranch
                 key={task.id}
                 task={task}
+                goalId={goalId}
                 onAddChild={openCreateForm}
                 onEdit={openEditForm}
                 onDelete={deleteTask}

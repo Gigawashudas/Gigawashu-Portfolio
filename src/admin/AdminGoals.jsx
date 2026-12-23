@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Plus,
   Search,
@@ -180,6 +181,7 @@ function GoalForm({ initialValue, onSave, onClose, saving }) {
 }
 
 export default function AdminGoals() {
+  const navigate = useNavigate()
   const { showToast } = useToast()
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
@@ -200,24 +202,8 @@ export default function AdminGoals() {
     }))
   }
 
-  async function toggleGoalDetails(goalId) {
-    const willOpen = !goalDetailsOpen[goalId]
-    setGoalDetailsOpen((current) => ({ ...current, [goalId]: willOpen }))
-    if (!willOpen || goalActivity[goalId]) return
-
-    setGoalActivityLoading((current) => ({ ...current, [goalId]: true }))
-    const { data, error } = await supabase
-      .from('goal_activity_entries')
-      .select('id, event_type, details, occurred_at')
-      .eq('goal_id', goalId)
-      .order('occurred_at', { ascending: false })
-
-    if (error) {
-      showToast('error', `Could not load Goal activity: ${error.message}`)
-    } else {
-      setGoalActivity((current) => ({ ...current, [goalId]: data ?? [] }))
-    }
-    setGoalActivityLoading((current) => ({ ...current, [goalId]: false }))
+  function toggleGoalDetails(goalId) {
+    navigate(`/admin/goals/${goalId}`)
   }
 
   const loadGoals = useCallback(async () => {
