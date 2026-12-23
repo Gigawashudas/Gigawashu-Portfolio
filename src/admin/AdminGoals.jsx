@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import GoalTaskTree from './GoalTaskTree.jsx'
 import { supabase } from '../lib/supabase.js'
+import { useToast } from './ToastContext.jsx'
 
 const emptyForm = {
   title: '',
@@ -170,11 +171,10 @@ function GoalForm({ initialValue, onSave, onClose, saving }) {
 }
 
 export default function AdminGoals() {
+  const { showToast } = useToast()
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [editingGoal, setEditingGoal] = useState(null)
@@ -190,8 +190,6 @@ export default function AdminGoals() {
 
   const loadGoals = useCallback(async () => {
     setLoading(true)
-    setError('')
-
     const { data, error: queryError } = await supabase
       .from('goals')
       .select('*')
@@ -199,7 +197,7 @@ export default function AdminGoals() {
       .order('last_activity_at', { ascending: false })
 
     if (queryError) {
-      setError(queryError.message)
+      showToast('error', queryError.message)
     } else {
       setGoals(data ?? [])
     }
@@ -230,7 +228,6 @@ export default function AdminGoals() {
   function openCreateForm() {
     setEditingGoal(null)
     setFormOpen(true)
-    setNotice('')
   }
 
   function openEditForm(goal) {
@@ -242,27 +239,23 @@ export default function AdminGoals() {
       is_public: goal.is_public,
     })
     setFormOpen(true)
-    setNotice('')
   }
 
   async function saveGoal(form) {
     setSaving(true)
-    setError('')
-    setNotice('')
-
     const result = editingGoal?.id
       ? await supabase.from('goals').update(form).eq('id', editingGoal.id)
       : await supabase.from('goals').insert(form)
 
     if (result.error) {
-      setError(result.error.message)
+      showToast('error', result.error.message)
       setSaving(false)
       return
     }
 
     setFormOpen(false)
     setEditingGoal(null)
-    setNotice(editingGoal?.id ? 'Goal updated successfully.' : 'Goal created successfully.')
+    showToast('success', editingGoal?.id ? 'Goal updated successfully.' : 'Goal created successfully.')
     setSaving(false)
     await loadGoals()
   }
@@ -274,21 +267,17 @@ export default function AdminGoals() {
     if (!window.confirm(`Are you sure you want to ${action} "${goal.title}"?`)) {
       return
     }
-
-    setError('')
-    setNotice('')
-
     const { error: updateError } = await supabase
       .from('goals')
       .update({ archived_at: archived ? null : new Date().toISOString() })
       .eq('id', goal.id)
 
     if (updateError) {
-      setError(updateError.message)
+      showToast('error', updateError.message)
       return
     }
 
-    setNotice(archived ? 'Goal restored.' : 'Goal archived.')
+    showToast('success', archived ? 'Goal restored.' : 'Goal archived.')
     await loadGoals()
   }
 
@@ -300,21 +289,17 @@ export default function AdminGoals() {
     ) {
       return
     }
-
-    setError('')
-    setNotice('')
-
     const { error: deleteError } = await supabase
       .from('goals')
       .delete()
       .eq('id', goal.id)
 
     if (deleteError) {
-      setError(deleteError.message)
+      showToast('error', deleteError.message)
       return
     }
 
-    setNotice('Goal permanently deleted.')
+    showToast('success', 'Goal permanently deleted.')
     await loadGoals()
   }
 
@@ -395,18 +380,6 @@ export default function AdminGoals() {
           <RefreshCw size={16} />
         </button>
       </div>
-
-      {error && (
-        <p role="alert" className="mt-5 border border-red-900/60 bg-red-950/20 p-4 text-sm text-red-400">
-          {error}
-        </p>
-      )}
-
-      {notice && (
-        <p role="status" className="mt-5 border border-neutral-800 bg-[#111313] p-4 text-sm text-neutral-300">
-          {notice}
-        </p>
-      )}
 
       <div className="mt-6">
         {loading ? (

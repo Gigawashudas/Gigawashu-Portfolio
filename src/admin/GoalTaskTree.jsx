@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import { useToast } from './ToastContext.jsx'
 
 function TaskForm({ initialValue, onSave, onClose, saving, title }) {
   const [taskTitle, setTaskTitle] = useState(initialValue?.title ?? '')
@@ -287,12 +288,11 @@ function TaskBranch({
 }
 
 export default function GoalTaskTree({ goalId, archived = false }) {
+  const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [busyTaskId, setBusyTaskId] = useState('')
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
   const [parentTask, setParentTask] = useState(null)
@@ -305,15 +305,13 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     }
 
     setLoading(true)
-    setError('')
-
     const { data: links, error: linkError } = await supabase
       .from('task_goals')
       .select('task_id')
       .eq('goal_id', goalId)
 
     if (linkError) {
-      setError(linkError.message)
+      showToast('error', linkError.message)
       setLoading(false)
       return
     }
@@ -333,7 +331,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       .order('sort_order', { ascending: true })
 
     if (taskError) {
-      setError(taskError.message)
+      showToast('error', taskError.message)
     } else {
       setTasks(data ?? [])
     }
@@ -357,8 +355,6 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     setEditingTask(null)
     setParentTask(parent)
     setFormOpen(true)
-    setError('')
-    setNotice('')
   }
 
   function openEditForm(task) {
@@ -367,15 +363,10 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     setEditingTask(task)
     setParentTask(null)
     setFormOpen(true)
-    setError('')
-    setNotice('')
   }
 
   async function saveTask(form) {
     setSaving(true)
-    setError('')
-    setNotice('')
-
     if (editingTask) {
       const { error: updateError } = await supabase
         .from('tasks')
@@ -383,12 +374,12 @@ export default function GoalTaskTree({ goalId, archived = false }) {
         .eq('id', editingTask.id)
 
       if (updateError) {
-        setError(updateError.message)
+        showToast('error', updateError.message)
         setSaving(false)
         return
       }
 
-      setNotice('Task updated successfully.')
+      showToast('success', 'Task updated successfully.')
     } else {
       const { data: newTask, error: insertError } = await supabase
         .from('tasks')
@@ -401,7 +392,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
         .single()
 
       if (insertError) {
-        setError(insertError.message)
+        showToast('error', insertError.message)
         setSaving(false)
         return
       }
@@ -412,12 +403,12 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
       if (linkError) {
         await supabase.from('tasks').delete().eq('id', newTask.id)
-        setError(`Could not assign this task to the Goal: ${linkError.message}`)
+        showToast('error', `Could not assign this task to the Goal: ${linkError.message}`)
         setSaving(false)
         return
       }
 
-      setNotice(parentTask ? 'Subtask created successfully.' : 'Task created successfully.')
+      showToast('success', parentTask ? 'Subtask created successfully.' : 'Task created successfully.')
     }
 
     setFormOpen(false)
@@ -431,9 +422,6 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     if (archived || tasks.some((item) => item.parent_task_id === task.id)) return
 
     setBusyTaskId(task.id)
-    setError('')
-    setNotice('')
-
     const nextStatus = task.status === 'completed' ? 'pending' : 'completed'
 
     const { error: updateError } = await supabase
@@ -445,9 +433,9 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       .eq('id', task.id)
 
     if (updateError) {
-      setError(updateError.message)
+      showToast('error', updateError.message)
     } else {
-      setNotice(nextStatus === 'completed' ? 'Task completed.' : 'Task reopened.')
+      showToast('success', nextStatus === 'completed' ? 'Task completed.' : 'Task reopened.')
       await loadTasks()
     }
 
@@ -463,21 +451,17 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       : `Delete "${task.title}"? This cannot be undone.`
 
     if (!window.confirm(message)) return
-
-    setError('')
-    setNotice('')
-
     const { error: deleteError } = await supabase
       .from('tasks')
       .delete()
       .eq('id', task.id)
 
     if (deleteError) {
-      setError(deleteError.message)
+      showToast('error', deleteError.message)
       return
     }
 
-    setNotice(hasChildren ? 'Task and its nested tasks deleted.' : 'Task deleted.')
+    showToast('success', hasChildren ? 'Task and its nested tasks deleted.' : 'Task deleted.')
     await loadTasks()
   }
 
@@ -520,18 +504,6 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           style={{ width: `${progress}%` }}
         />
       </div>
-
-      {error && (
-        <p role="alert" className="mt-4 border border-red-900/60 bg-red-950/20 p-3 text-xs text-red-400">
-          {error}
-        </p>
-      )}
-
-      {notice && (
-        <p role="status" className="mt-4 border border-neutral-800 bg-[#090A0A] p-3 text-xs text-neutral-300">
-          {notice}
-        </p>
-      )}
 
       <div className="mt-4">
         {loading ? (

@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Target, History, BookOpen, Settings, LogOut } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import { ToastProvider } from './ToastContext.jsx'
 
 const navigation = [
   { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, end: true },
@@ -10,7 +11,7 @@ const navigation = [
   { label: 'Settings', path: '/admin/settings', icon: Settings },
 ]
 
-export default function AdminLayout() {
+function AdminLayoutContent() {
   const navigate = useNavigate()
 
   async function handleLogout() {
@@ -78,5 +79,14 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+  )
+}
+
+
+export default function AdminLayout() {
+  return (
+    <ToastProvider>
+      <AdminLayoutContent />
+    </ToastProvider>
   )
 }
