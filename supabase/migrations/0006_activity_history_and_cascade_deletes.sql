@@ -258,8 +258,4 @@ ALTER TABLE public.journey_entries
 ADD CONSTRAINT journey_entries_task_id_fkey
 FOREIGN KEY (task_id) REFERENCES public.tasks(id) ON DELETE CASCADE;
 
-ALTER TABLE public.journey_entries
-ADD CONSTRAINT journey_entries_task_id_fkey
-FOREIGN KEY (task_id)
-REFERENCES public.tasks(id)
-ON DELETE CASCADE;
+
