@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Target, History, BookOpen, Settings, LogOut } from 'lucide-react'
+import { LayoutDashboard, Target, History, BookOpen, CalendarDays, Settings, LogOut } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { ToastProvider } from './ToastContext.jsx'
 
@@ -7,6 +7,7 @@ const navigation = [
   { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, end: true },
   { label: 'Goals', path: '/admin/goals', icon: Target },
   { label: 'Journey', path: '/admin/journey', icon: History },
+  { label: 'Academic Events', path: '/admin/academic-events', icon: CalendarDays },
   { label: 'Journal', path: '/admin/journal', icon: BookOpen },
   { label: 'Settings', path: '/admin/settings', icon: Settings },
 ]
