@@ -6,7 +6,7 @@ import { ToastProvider } from './ToastContext.jsx'
 const navigation = [
   { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, end: true },
   { label: 'Goals', path: '/admin/goals', icon: Target },
-  { label: 'Journey', path: '/journey', icon: History },
+  { label: 'Journey', path: '/admin/journey', icon: History },
   { label: 'Journal', path: '/admin/journal', icon: BookOpen },
   { label: 'Settings', path: '/admin/settings', icon: Settings },
 ]
