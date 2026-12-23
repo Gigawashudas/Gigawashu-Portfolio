@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { CalendarDays, CheckCircle2, Clock3, RefreshCw } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
@@ -17,6 +18,8 @@ function formatJourneyDate(value) {
 }
 
 export default function Journey() {
+  const { pathname } = useLocation()
+  const isAdmin = pathname.startsWith('/admin/')
   const [goals, setGoals] = useState([])
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -86,8 +89,8 @@ export default function Journey() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#090A0A] px-5 py-24 text-white md:px-10">
-        <div className="mx-auto flex max-w-5xl items-center justify-center gap-3 py-32 text-sm text-neutral-500">
+      <main className={isAdmin ? "bg-[#090A0A] text-white" : "min-h-screen bg-[#090A0A] px-5 py-24 text-white md:px-10"}>
+        <div className={isAdmin ? "flex items-center justify-center gap-3 py-16 text-sm text-neutral-500" : "mx-auto flex max-w-5xl items-center justify-center gap-3 py-32 text-sm text-neutral-500"}>
           <RefreshCw size={16} className="animate-spin" />
           Loading career journey...
         </div>
@@ -96,24 +99,24 @@ export default function Journey() {
   }
 
   return (
-    <main className="min-h-screen bg-[#090A0A] px-5 pb-24 pt-28 text-white md:px-10 md:pt-36">
-      <div className="mx-auto max-w-5xl">
+    <main className={isAdmin ? "bg-[#090A0A] text-white" : "min-h-screen bg-[#090A0A] px-5 pb-24 pt-28 text-white md:px-10 md:pt-36"}>
+      <div className={isAdmin ? "mx-0 w-full max-w-none" : "mx-auto max-w-5xl"}>
         <header className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-red-500">
             Journey · Career Progress
           </p>
 
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight md:text-6xl">
+          <h1 className={isAdmin ? "mt-2 text-3xl font-semibold tracking-tight md:text-4xl" : "mt-5 text-4xl font-semibold tracking-tight md:text-6xl"}>
             A continuous process.
           </h1>
 
-          <p className="mt-6 max-w-2xl text-sm leading-7 text-neutral-400 md:text-base">
+          <p className={isAdmin ? "mt-3 max-w-2xl text-sm leading-6 text-neutral-400" : "mt-6 max-w-2xl text-sm leading-7 text-neutral-400 md:text-base"}>
             Every completed task is a record of progress. This is the evolving
             history of goals pursued, milestones reached, and work completed.
           </p>
         </header>
 
-        <section className="mt-12 grid grid-cols-2 gap-3 border-y border-neutral-800 py-6 md:mt-16 md:gap-8">
+        <section className={isAdmin ? "mt-7 grid grid-cols-2 gap-3 border-y border-neutral-800 py-5 md:gap-8" : "mt-12 grid grid-cols-2 gap-3 border-y border-neutral-800 py-6 md:mt-16 md:gap-8"}>
           <div>
             <p className="text-xs uppercase tracking-wider text-neutral-500">
               Goals with progress
@@ -156,7 +159,7 @@ export default function Journey() {
             </p>
           </div>
         ) : (
-          <div className="mt-12 space-y-14 md:mt-16">
+          <div className={isAdmin ? "mt-8 space-y-10" : "mt-12 space-y-14 md:mt-16"}>
             {groupedHistory.map((goal, goalIndex) => (
               <section key={goal.id} className="relative">
                 <div className="flex flex-col gap-3 border-b border-neutral-800 pb-5 sm:flex-row sm:items-end sm:justify-between">
