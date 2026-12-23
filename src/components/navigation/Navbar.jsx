@@ -5,8 +5,10 @@ import { useTheme } from "../../context/ThemeContext.jsx";
 
 const navigation = [
   { label: "Home", path: "/" },
-  { label: "About", path: "/about" },
   { label: "Journey", path: "/journey" },
+  { label: "Projects", path: "/projects" },
+  { label: "Academic Events", path: "/academic-events" },
+  { label: "About", path: "/about" },
 ];
 
 function Navbar() {
