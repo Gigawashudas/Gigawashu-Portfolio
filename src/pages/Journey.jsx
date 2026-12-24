@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { CalendarDays, CheckCircle2, Clock3, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react'
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  RefreshCw,
+  ChevronDown,
+  ChevronRight,
+} from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
 function formatJourneyDate(value) {
@@ -19,7 +26,8 @@ function formatJourneyDate(value) {
 
 export default function Journey() {
   const { pathname } = useLocation()
-  const isAdmin = pathname.startsWith('/admin/')
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
+
   const [goals, setGoals] = useState([])
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,31 +38,33 @@ export default function Journey() {
     setLoading(true)
     setError('')
 
-    const [
-      { data: goalData, error: goalError },
-      { data: entryData, error: entryError },
-    ] = await Promise.all([
-      supabase
-        .from('goals')
-        .select('id, title, description')
-        .eq('is_public', true)
-        .is('archived_at', null),
+    try {
+      const [
+        { data: goalData, error: goalError },
+        { data: entryData, error: entryError },
+      ] = await Promise.all([
+        supabase
+          .from('goals')
+          .select('id, title, description')
+          .eq('is_public', true)
+          .is('archived_at', null),
 
-      supabase
-        .from('journey_entries')
-        .select('id, task_id, task_title_snapshot, goal_ids, completed_at')
-        .order('completed_at', { ascending: false }),
-    ])
+        supabase
+          .from('journey_entries')
+          .select('id, task_id, task_title_snapshot, goal_ids, completed_at')
+          .order('completed_at', { ascending: false }),
+      ])
 
-    if (goalError || entryError) {
-      setError(goalError?.message || entryError?.message || 'Could not load Journey.')
+      if (goalError) throw goalError
+      if (entryError) throw entryError
+
+      setGoals(goalData ?? [])
+      setEntries(entryData ?? [])
+    } catch (err) {
+      setError(err.message || 'Could not load Journey.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    setGoals(goalData ?? [])
-    setEntries(entryData ?? [])
-    setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -62,25 +72,24 @@ export default function Journey() {
   }, [loadJourney])
 
   const groupedHistory = useMemo(() => {
-    const groups = (goals ?? []).map((goal) => {
-      const history = (entries ?? [])
-        .filter((entry) => (entry.goal_ids ?? []).includes(goal.id))
-        .sort(
-          (a, b) =>
-            new Date(b.completed_at).getTime() -
-            new Date(a.completed_at).getTime(),
-        )
+    return goals
+      .map((goal) => {
+        const history = entries
+          .filter((entry) => (entry.goal_ids ?? []).includes(goal.id))
+          .sort(
+            (a, b) =>
+              new Date(b.completed_at).getTime() -
+              new Date(a.completed_at).getTime(),
+          )
 
-      return { ...goal, history }
-    })
-    .filter((goal) => goal.history.length > 0)
-    .sort((a, b) => {
-      const latestA = new Date(a.history[0].completed_at).getTime()
-      const latestB = new Date(b.history[0].completed_at).getTime()
-      return latestB - latestA
-    })
-
-    return groups
+        return { ...goal, history }
+      })
+      .filter((goal) => goal.history.length > 0)
+      .sort(
+        (a, b) =>
+          new Date(b.history[0].completed_at).getTime() -
+          new Date(a.history[0].completed_at).getTime(),
+      )
   }, [goals, entries])
 
   const totalCompletions = groupedHistory.reduce(
@@ -88,11 +97,15 @@ export default function Journey() {
     0,
   )
 
+  const pageClass = isAdmin
+    ? 'w-full'
+    : 'page-container min-h-[70vh] py-20 sm:py-28'
+
   if (loading) {
     return (
-      <main className={isAdmin ? "bg-[#090A0A] text-white" : "min-h-screen bg-[#090A0A] px-5 py-24 text-white md:px-10"}>
-        <div className={isAdmin ? "flex items-center justify-center gap-3 py-16 text-sm text-neutral-500" : "mx-auto flex max-w-5xl items-center justify-center gap-3 py-32 text-sm text-neutral-500"}>
-          <RefreshCw size={16} className="animate-spin" />
+      <main className={pageClass}>
+        <div className="flex items-center gap-3 py-24 text-sm text-text-muted">
+          <RefreshCw size={15} className="animate-spin" />
           Loading career journey...
         </div>
       </main>
@@ -100,69 +113,85 @@ export default function Journey() {
   }
 
   return (
-    <main className={isAdmin ? "bg-[#090A0A] text-white" : "min-h-screen bg-[#090A0A] px-5 pb-20 pt-24 text-white md:px-10 md:pt-28"}>
-      <div className={isAdmin ? "mx-0 w-full max-w-none" : "mx-auto max-w-5xl"}>
-        <header className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-red-500">
-            Journey · Career Progress
+    <main className={pageClass}>
+      <header className="mb-14 border-b border-border pb-10 sm:mb-16 sm:pb-12">
+        <p className="mb-7 text-xs font-semibold uppercase tracking-[0.25em] text-text-muted">
+          CAREER JOURNEY
+        </p>
+
+        <h1 className="font-display text-5xl font-normal leading-[0.98] tracking-tight text-text-primary sm:text-7xl md:text-8xl">
+          A continuous
+          <br />
+          <span className="text-accent">process.</span>
+        </h1>
+
+        <p className="mt-7 max-w-xl text-sm leading-7 text-text-secondary md:text-base">
+          Every completed task is a record of progress. A growing history of
+          goals pursued, milestones reached, and work completed.
+        </p>
+      </header>
+
+      <section className="mb-14 grid grid-cols-2 border-y border-border sm:mb-16">
+        <div className="py-6 pr-5 sm:py-8">
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-text-muted sm:text-xs">
+            Goals with progress
           </p>
-
-          <h1 className={isAdmin ? "mt-2 text-3xl font-semibold tracking-tight md:text-4xl" : "mt-4 text-3xl font-semibold tracking-tight md:text-5xl"}>
-            A continuous process.
-          </h1>
-
-          <p className={isAdmin ? "mt-3 max-w-2xl text-sm leading-6 text-neutral-400" : "mt-4 max-w-2xl text-sm leading-6 text-neutral-400 md:text-base"}>
-            Every completed task is a record of progress. This is the evolving
-            history of goals pursued, milestones reached, and work completed.
+          <p className="mt-3 text-4xl font-normal tracking-tight text-text-primary tabular-nums sm:text-5xl">
+            {String(groupedHistory.length).padStart(2, '0')}
           </p>
-        </header>
+        </div>
 
-        <section className={isAdmin ? "mt-7 grid grid-cols-2 gap-3 border-y border-neutral-800 py-5 md:gap-8" : "mt-9 grid grid-cols-2 gap-4 border-y border-neutral-800 py-5 md:mt-12 md:gap-8"}>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-neutral-500">
-              Goals with progress
-            </p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
-              {groupedHistory.length}
-            </p>
-          </div>
+        <div className="border-l border-border py-6 pl-5 sm:py-8 sm:pl-8">
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-text-muted sm:text-xs">
+            Recorded completions
+          </p>
+          <p className="mt-3 text-4xl font-normal tracking-tight text-text-primary tabular-nums sm:text-5xl">
+            {String(totalCompletions).padStart(2, '0')}
+          </p>
+        </div>
+      </section>
 
-          <div>
-            <p className="text-xs uppercase tracking-wider text-neutral-500">
-              Recorded completions
-            </p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
-              {totalCompletions}
-            </p>
-          </div>
-        </section>
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-text-muted">
+          Completed milestones
+        </p>
+        <span className="text-[10px] uppercase tracking-wider text-text-muted">
+          {String(totalCompletions).padStart(2, '0')} RECORDS
+        </span>
+      </div>
 
-        {error ? (
-          <div className="mt-12 border border-red-900/50 bg-red-950/10 p-6">
-            <p className="text-sm text-red-400">{error}</p>
-            <button
-              type="button"
-              onClick={loadJourney}
-              className="mt-4 inline-flex items-center gap-2 text-xs text-neutral-300 hover:text-white"
-            >
-              <RefreshCw size={13} /> Try again
-            </button>
-          </div>
-        ) : groupedHistory.length === 0 ? (
-          <div className="mt-16 border border-dashed border-neutral-800 px-6 py-16 text-center">
-            <CalendarDays size={25} className="mx-auto text-neutral-600" />
-            <h2 className="mt-5 text-lg font-medium text-neutral-300">
-              The journey is just beginning.
-            </h2>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-neutral-500">
-              Completed tasks from public Goals will appear here, preserving
-              each completion as a separate milestone.
-            </p>
-          </div>
-        ) : (
-          <div className={isAdmin ? "mt-8 space-y-10" : "mt-9 space-y-10 md:mt-12"}>
-            {groupedHistory.map((goal, goalIndex) => (
-              <section key={goal.id} className="relative">
+      {error ? (
+        <div className="border-y border-border py-12">
+          <p className="text-sm text-accent">
+            Unable to load journey: {error}
+          </p>
+          <button
+            type="button"
+            onClick={loadJourney}
+            className="mt-5 inline-flex items-center gap-2 text-xs text-text-secondary transition-colors hover:text-accent"
+          >
+            <RefreshCw size={13} />
+            Try again
+          </button>
+        </div>
+      ) : groupedHistory.length === 0 ? (
+        <div className="border-y border-border py-16 sm:py-20">
+          <CalendarDays size={22} className="mb-6 text-text-muted" />
+          <h2 className="text-2xl font-normal tracking-tight text-text-primary sm:text-3xl">
+            The journey is just beginning.
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-7 text-text-muted">
+            Completed tasks from public Goals will appear here, preserving
+            each completion as a separate milestone.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-border border-y border-border">
+          {groupedHistory.map((goal, goalIndex) => {
+            const expanded = Boolean(expandedGoals[goal.id])
+
+            return (
+              <section key={goal.id}>
                 <button
                   type="button"
                   onClick={() =>
@@ -171,87 +200,85 @@ export default function Journey() {
                       [goal.id]: !current[goal.id],
                     }))
                   }
-                  aria-expanded={Boolean(expandedGoals[goal.id])}
-                  className={`group flex w-full items-center justify-between gap-4 border border-neutral-800 bg-[#101212] px-4 py-4 text-left transition-all duration-200 hover:border-red-500/50 hover:bg-[#151818] md:px-5 ${expandedGoals[goal.id] ? "border-red-500/40 bg-[#141616]" : ""}`}
+                  aria-expanded={expanded}
+                  className="group grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 py-7 text-left transition-colors sm:grid-cols-[60px_minmax(0,1fr)_auto] sm:gap-6 sm:py-9"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    {expandedGoals[goal.id] ? (
-                      <ChevronDown size={20} className="shrink-0 text-red-400" />
-                    ) : (
-                      <ChevronRight size={20} className="shrink-0 text-neutral-400 transition group-hover:text-red-400" />
-                    )}
+                  <span className="text-xs tabular-nums text-text-muted">
+                    {String(goalIndex + 1).padStart(2, '0')}
+                  </span>
 
-                    <div className="min-w-0">
-                      <p className="text-[10px] uppercase tracking-[0.2em] text-red-500">
-                        Goal {String(goalIndex + 1).padStart(2, '0')}
+                  <div className="min-w-0">
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
+                      GOAL
+                    </p>
+                    <h2 className="break-words text-xl font-medium leading-tight text-text-primary transition-colors group-hover:text-accent sm:text-2xl md:text-3xl">
+                      {goal.title}
+                    </h2>
+                    {goal.description && (
+                      <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-text-muted">
+                        {goal.description}
                       </p>
-
-                      <h2 className="mt-2 break-words text-xl font-semibold text-neutral-100 md:text-2xl">
-                        {goal.title}
-                      </h2>
-
-                      {goal.description && (
-                        <p className="mt-2 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-neutral-500">
-                          {goal.description}
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
 
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    {goal.history.length}{' '}
-                    {goal.history.length === 1 ? 'completion' : 'completions'}
-                    <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${expandedGoals[goal.id] ? "text-red-400" : "text-neutral-500 group-hover:text-neutral-300"}`}>
-                      {expandedGoals[goal.id] ? "Hide history" : "View history"}
+                  <div className="flex items-center gap-3 sm:gap-5">
+                    <span className="hidden text-xs text-text-muted sm:inline">
+                      {goal.history.length}{' '}
+                      {goal.history.length === 1 ? 'completion' : 'completions'}
                     </span>
+                    <span className="text-xs text-text-muted sm:hidden">
+                      {goal.history.length}
+                    </span>
+                    {expanded ? (
+                      <ChevronDown size={18} className="text-accent" />
+                    ) : (
+                      <ChevronRight
+                        size={18}
+                        className="text-text-muted transition-colors group-hover:text-accent"
+                      />
+                    )}
                   </div>
                 </button>
 
-                {expandedGoals[goal.id] && (
-                <ol className="mt-6 space-y-0">
-                  {goal.history.map((entry, index) => (
-                    <li
-                      key={entry.id}
-                      className="relative flex gap-4 pb-8 last:pb-0 md:gap-6"
-                    >
-                      <div className="relative flex w-5 shrink-0 justify-center">
-                        <span className="absolute bottom-0 top-5 w-px bg-neutral-800 last:hidden" />
-                        <span className="relative z-10 mt-1 flex h-5 w-5 items-center justify-center border border-red-900/70 bg-[#090A0A]">
-                          <span className="h-1.5 w-1.5 bg-red-500" />
-                        </span>
-                      </div>
+                {expanded && (
+                  <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 pb-8 sm:grid-cols-[60px_minmax(0,1fr)] sm:gap-6 sm:pb-10">
+                    <div />
+                    <ol className="border-l border-border">
+                      {goal.history.map((entry, index) => (
+                        <li
+                          key={entry.id}
+                          className="relative pb-8 pl-5 last:pb-0 sm:pl-7"
+                        >
+                          <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 bg-accent" />
 
-                      <article className="min-w-0 flex-1 border border-neutral-800 bg-[#101212] p-4 transition hover:border-neutral-700 md:p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-red-400">
-                            <CheckCircle2 size={13} />
-                            Completed
-                          </span>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+                              <CheckCircle2 size={13} />
+                              Completed
+                            </span>
+                            <span className="text-[10px] uppercase tracking-wider text-text-muted">
+                              Record {String(index + 1).padStart(2, '0')}
+                            </span>
+                          </div>
 
-                          <span className="inline-flex items-center gap-1.5 text-[11px] text-neutral-500">
-                            <Clock3 size={12} />
+                          <h3 className="mt-3 break-words text-base font-medium leading-6 text-text-primary sm:text-lg">
+                            {entry.task_title_snapshot || 'Completed task'}
+                          </h3>
+
+                          <p className="mt-3 inline-flex flex-wrap items-center gap-2 text-xs leading-5 text-text-muted">
+                            <Clock3 size={13} />
                             {formatJourneyDate(entry.completed_at)}
-                          </span>
-                        </div>
-
-                        <h3 className="mt-4 break-words text-sm font-medium leading-6 text-neutral-200 md:text-base">
-                          {entry.task_title_snapshot || 'Completed task'}
-                        </h3>
-
-                        <p className="mt-2 text-[11px] text-neutral-600">
-                          Completion {goal.history.length - index} ·{' '}
-                          {formatJourneyDate(entry.completed_at)}
-                        </p>
-                      </article>
-                    </li>
-                  ))}
-                </ol>
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 )}
               </section>
-            ))}
-          </div>
-        )}
-      </div>
+            )
+          })}
+        </div>
+      )}
     </main>
   )
 }
