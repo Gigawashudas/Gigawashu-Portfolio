@@ -110,12 +110,7 @@ function Footer() {
                   to={item.to}
                   className="group flex max-w-xs items-center justify-between border-b border-[#A8AAA6]/15 pb-3 text-sm text-text-secondary transition-colors hover:border-[#E32636]/60 hover:text-[#E32636]"
                 >
-                  <span className="flex items-center gap-3">
-                    <span className="font-mono text-[10px] text-[#E32636]/75">
-                      0{index + 1}
-                    </span>
-                    {item.label}
-                  </span>
+                  <span>{item.label}</span>
                   <ArrowUpRight
                     size={14}
                     className="opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
