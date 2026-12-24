@@ -113,8 +113,8 @@ body::before {
   background-color: var(--background);
   background-image:
     radial-gradient(
-      ellipse at 50% 48%,
-      rgba(227, 38, 54, 0.075),
+      ellipse at var(--pointer-x, 50%) var(--pointer-y, 48%),
+      rgba(227, 38, 54, 0.11),
       transparent 48%
     ),
     linear-gradient(
