@@ -6,7 +6,7 @@ function Home() {
   return (
     <>
       {/* Hero */}
-      <section className="hero-background relative isolate flex min-h-[calc(100svh-5rem)] flex-col items-center justify-between overflow-hidden px-6 py-8 text-center sm:px-10 sm:py-10 lg:px-16">
+      <section className="relative isolate flex min-h-[calc(100svh-5rem)] flex-col items-center justify-between overflow-hidden px-6 py-8 text-center sm:px-10 sm:py-10 lg:px-16">
         <p className="hero-signature font-mono text-xs tracking-[0.2em] text-text-secondary">
           <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#E32636]" />
           A MIND IN MOTION

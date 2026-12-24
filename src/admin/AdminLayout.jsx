@@ -22,7 +22,7 @@ function AdminLayoutContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#090A0A] text-white md:flex">
+    <div className="min-h-screen text-white md:flex">
       <aside className="border-b border-neutral-800 bg-[#101212] md:fixed md:inset-y-0 md:left-0 md:flex md:w-56 md:flex-col md:border-b-0 md:border-r">
         <div className="border-b border-neutral-800 px-5 py-4">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-red-500">

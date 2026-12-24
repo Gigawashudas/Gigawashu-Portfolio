@@ -86,6 +86,59 @@ body {
     color 300ms ease;
 }
 
+
+/* Permanent website background */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(227, 38, 54, 0.075),
+      transparent 48%
+    ),
+    linear-gradient(
+      rgba(168, 170, 166, 0.045) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(168, 170, 166, 0.045) 1px,
+      transparent 1px
+    );
+  background-size:
+    auto,
+    42px 42px,
+    42px 42px;
+  background-position: center;
+  background-attachment: fixed;
+  mask-image: radial-gradient(
+    ellipse at center,
+    black 15%,
+    transparent 85%
+  );
+}
+
 button,
 input,
 textarea,
