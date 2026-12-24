@@ -7,6 +7,7 @@ const pageTitles = {
   '/': 'Home',
   '/about': 'About',
   '/projects': 'Projects',
+  '/events': 'Events',
   '/research': 'Research',
   '/journey': 'Journey',
   '/journal': 'Journal',
