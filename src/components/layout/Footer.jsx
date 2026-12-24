@@ -17,6 +17,8 @@ const navigation = [
   { label: 'Journey', to: '/journey' },
 ]
 
+const socialLinks = []
+
 const initialForm = {
   name: '',
   email: '',
@@ -24,7 +26,7 @@ const initialForm = {
 }
 
 const fieldClass =
-  'w-full border-b border-[#A8AAA6]/30 bg-transparent px-0 py-2.5 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[#E32636]'
+  'w-full border-b border-[#A8AAA6]/30 bg-transparent px-0 py-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[#E32636]'
 
 function Footer() {
   const [form, setForm] = useState(initialForm)
@@ -85,108 +87,89 @@ function Footer() {
 
   return (
     <footer className="relative border-t border-[#A8AAA6]/25">
-      <div className="page-container py-8 sm:py-10">
+      <div className="page-container">
 
-        {/* Intro */}
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <Link
-              to="/"
-              className="inline-flex items-baseline text-2xl font-extrabold tracking-[0.13em] text-[#A8AAA6] transition-colors hover:text-text-primary"
-            >
-              GIGAWASHU<span className="text-[#E32636]">.</span>
-            </Link>
-
-            <h2 className="mt-4 text-2xl font-semibold leading-tight text-text-primary sm:text-3xl">
-              A space for ideas,
-              <br />
-              <span className="text-[#E32636]">work & progress.</span>
-            </h2>
-
-            <p className="mt-3 max-w-lg text-sm leading-6 text-text-secondary">
-              Documenting the process of learning, building, exploring and
-              moving forward.
-            </p>
-          </div>
-
-          <span className="self-start border border-[#A8AAA6]/25 px-3 py-2 font-mono text-[10px] tracking-[0.16em] text-text-muted">
-            PERSONAL PORTFOLIO
-          </span>
-        </div>
-
-        {/* Main Footer Content */}
-        <div className="mt-8 grid gap-9 border-t border-[#A8AAA6]/20 pt-7 sm:grid-cols-2 lg:grid-cols-[0.9fr_0.75fr_1.35fr] lg:gap-12">
+        {/* Three-column footer */}
+        <div className="grid gap-10 py-10 md:grid-cols-3 md:gap-8 lg:gap-14 lg:py-12">
 
           {/* Navigation */}
-          <div>
+          <section>
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-              01 / EXPLORE
+              01 / LINKS
             </p>
 
-            <nav className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4">
+            <h2 className="mt-5 text-xl font-semibold text-text-primary">
+              Explore.
+            </h2>
+
+            <nav className="mt-6 space-y-4">
               {navigation.map((item, index) => (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="group flex items-center justify-between gap-2 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
+                  className="group flex max-w-xs items-center justify-between border-b border-[#A8AAA6]/15 pb-3 text-sm text-text-secondary transition-colors hover:border-[#E32636]/60 hover:text-[#E32636]"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-3">
                     <span className="font-mono text-[10px] text-[#E32636]/75">
                       0{index + 1}
                     </span>
                     {item.label}
                   </span>
                   <ArrowUpRight
-                    size={13}
-                    className="shrink-0 opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
+                    size={14}
+                    className="opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
                   />
                 </Link>
               ))}
             </nav>
-          </div>
+          </section>
 
-          {/* Connect */}
-          <div>
+          {/* Inspiration */}
+          <section>
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-              02 / CONNECT
+              02 / INSPIRATION
             </p>
 
-            <h3 className="mt-5 text-lg font-semibold text-text-primary">
-              Find a way to connect.
-            </h3>
+            <h2 className="mt-5 text-xl font-semibold text-text-primary">
+              Beat It.
+            </h2>
 
-            <p className="mt-2 text-sm leading-6 text-text-secondary">
-              Have a question, an opportunity or something worth discussing?
+            <div className="mt-6 space-y-4">
+              <p className="text-sm italic leading-6 text-text-secondary">
+                No one wants to be defeated
+              </p>
+              <p className="text-sm italic leading-6 text-text-secondary">
+                Showing how funky and strong is your fight
+              </p>
+              <p className="text-sm italic leading-6 text-text-secondary">
+                It doesn't matter who's wrong or right
+              </p>
+              <p className="text-lg font-semibold italic text-[#E32636]">
+                Just beat it.
+              </p>
+            </div>
+
+            <p className="mt-7 font-mono text-[10px] tracking-[0.16em] text-text-muted">
+              MICHAEL JACKSON · BEAT IT
             </p>
+          </section>
 
-            <Link
-              to="/contact"
-              className="group mt-5 inline-flex items-center gap-2 border-b border-[#E32636]/50 pb-1.5 text-sm font-medium text-text-primary transition-colors hover:text-[#E32636]"
-            >
-              Contact page
-              <ArrowUpRight
-                size={14}
-                className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </Link>
-          </div>
-
-          {/* Contact Form */}
-          <div>
+          {/* Message form */}
+          <section>
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
               03 / MESSAGE
             </p>
 
-            <h3 className="mt-5 text-lg font-semibold text-text-primary">
+            <h2 className="mt-5 text-xl font-semibold text-text-primary">
               Let's talk.
-            </h3>
+            </h2>
 
-            <p className="mt-2 text-sm text-text-secondary">
-              Send a message directly through this form.
+            <p className="mt-2 text-sm leading-6 text-text-secondary">
+              Have something to discuss? Send me a message.
             </p>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                 <label className="block">
                   <span className="sr-only">Your name</span>
                   <input
@@ -225,7 +208,7 @@ function Footer() {
                   value={form.message}
                   onChange={handleChange}
                   placeholder="Write your message..."
-                  rows={2}
+                  rows={3}
                   maxLength={5000}
                   required
                   className={`${fieldClass} resize-y`}
@@ -236,7 +219,7 @@ function Footer() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 bg-[#E32636] px-4 py-2.5 text-xs font-semibold tracking-wide text-white transition-colors hover:bg-[#c91f30] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-3 bg-[#E32636] px-5 py-3 text-xs font-semibold tracking-wide text-white transition-colors hover:bg-[#c91f30] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? 'SENDING...' : 'SEND MESSAGE'}
                   <Send size={13} />
@@ -260,11 +243,45 @@ function Footer() {
                 )}
               </div>
             </form>
+          </section>
+        </div>
+
+        {/* Social links row */}
+        <div className="border-t border-[#A8AAA6]/20 py-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
+                SOCIAL LINKS
+              </p>
+              <p className="mt-1 text-xs text-text-muted">
+                Find me online.
+              </p>
+            </div>
+
+            {socialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-x-8 gap-y-4">
+                {socialLinks.map((item) => (
+                  <a
+                    key={item.label}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
+                  >
+                    {item.label}
+                    <ArrowUpRight
+                      size={13}
+                      className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="mt-8 flex flex-col gap-3 border-t border-[#A8AAA6]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Copyright row */}
+        <div className="flex flex-col gap-4 border-t border-[#A8AAA6]/20 py-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-mono text-[10px] tracking-wider text-text-muted">
             © {new Date().getFullYear()} GIGAWASHU DAS
           </p>
