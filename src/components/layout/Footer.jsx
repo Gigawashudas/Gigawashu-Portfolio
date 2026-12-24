@@ -13,7 +13,7 @@ function Footer() {
   return (
     <footer className="relative border-t border-[#A8AAA6]/25">
       <div className="page-container py-12 sm:py-14 lg:py-16">
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr] md:gap-10">
+        <div className="grid gap-8 sm:grid-cols-[1.2fr_1fr] sm:gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
           {/* Brand */}
           <div className="max-w-md">
             <Link
@@ -38,7 +38,7 @@ function Footer() {
           </div>
 
           {/* Navigation */}
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-[1fr_auto] sm:gap-12 md:justify-self-end">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-[auto_auto] sm:gap-12 sm:justify-self-start lg:justify-self-center">
             <div>
               <p className="font-mono text-[10px] tracking-[0.2em] text-[#A8AAA6]">
                 EXPLORE
@@ -73,7 +73,7 @@ function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-12 flex flex-col gap-5 border-t border-[#A8AAA6]/20 pt-5 sm:mt-14 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-9 flex flex-col gap-4 border-t border-[#A8AAA6]/20 pt-5 sm:mt-14 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-mono text-[10px] tracking-wider text-text-muted">
             © {new Date().getFullYear()} GIGAWASHU DAS
           </p>
