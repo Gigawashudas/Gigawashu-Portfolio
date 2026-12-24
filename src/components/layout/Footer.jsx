@@ -241,7 +241,7 @@ function Footer() {
 
         {/* Social links row */}
         <div className="border-t border-[#A8AAA6]/20 py-7">
-          <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5 sm:justify-between">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-5 sm:gap-x-12">
             {socialLinks.map((item) => (
               <a
                 key={item.label}
@@ -274,6 +274,9 @@ function Footer() {
                     <path d="M13.4 21v-8.2h2.76l.41-3.2H13.4V7.56c0-.93.26-1.56 1.59-1.56h1.7V3.14A22.5 22.5 0 0 0 14.2 3c-2.47 0-4.16 1.5-4.16 4.27V9.6H7.25v3.2h2.79V21h3.36Z"/>
                   </svg>
                 )}
+                <span className="text-sm font-medium text-text-secondary transition-colors group-hover:text-text-primary">
+                  {item.label}
+                </span>
               </a>
             ))}
           </div>
