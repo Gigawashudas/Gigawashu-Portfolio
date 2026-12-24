@@ -92,11 +92,8 @@ function EventForm({ initialValue, projects, onSave, onClose, saving }) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-red-500">
-              Academic archive
-            </p>
             <h2 className="mt-2 text-2xl font-semibold">
-              {initialValue?.id ? 'Edit Academic Event' : 'Create Academic Event'}
+              {initialValue?.id ? 'Edit Event' : 'Create Event'}
             </h2>
             <p className="mt-2 text-sm text-neutral-500">
               Record an academic milestone, activity or achievement.
@@ -159,7 +156,7 @@ function EventForm({ initialValue, projects, onSave, onClose, saving }) {
                 rows={2}
                 value={form.summary}
                 onChange={(e) => update('summary', e.target.value)}
-                placeholder="A short introduction for the Academic Events listing."
+                placeholder="A short introduction for the Events listing."
                 className={`${inputClass} resize-y`}
               />
             </Field>
@@ -224,7 +221,7 @@ function EventForm({ initialValue, projects, onSave, onClose, saving }) {
                 ))}
               </div>
               <p className="mt-2 text-xs text-neutral-600">
-                Select any projects connected to this academic event.
+                Select any projects connected to this event.
               </p>
             </Field>
           </div>
@@ -516,10 +513,7 @@ export default function AdminAcademicEvents() {
     <section className="mx-auto max-w-7xl">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-red-500">
-            Academic archive
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight">Academic Events</h2>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight">Events</h2>
           <p className="mt-2 text-sm text-neutral-500">
             Manage academic milestones, participation and achievements.
           </p>
@@ -530,7 +524,7 @@ export default function AdminAcademicEvents() {
           className="inline-flex items-center gap-2 bg-red-600 px-4 py-3 text-sm font-semibold hover:bg-red-500"
         >
           <Plus size={17} />
-          Add Academic Event
+          Add Event
         </button>
       </div>
 
@@ -559,7 +553,7 @@ export default function AdminAcademicEvents() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search academic events..."
+            placeholder="Search events..."
             className={`${inputClass} pl-11`}
           />
         </div>
@@ -587,12 +581,12 @@ export default function AdminAcademicEvents() {
         {loading ? (
           <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-neutral-400">
             <RefreshCw size={16} className="animate-spin" />
-            Loading academic events...
+            Loading events...
           </div>
         ) : visibleEvents.length === 0 ? (
           <div className="flex min-h-52 flex-col items-center justify-center border border-dashed border-neutral-800 px-5 text-center">
             <CalendarDays size={26} className="text-neutral-600" />
-            <p className="mt-4 text-sm text-neutral-400">No academic events found.</p>
+            <p className="mt-4 text-sm text-neutral-400">No events found.</p>
             <p className="mt-1 text-xs text-neutral-600">
               Create an event to start building your academic archive.
             </p>

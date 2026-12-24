@@ -7,7 +7,7 @@ const navigation = [
   { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, end: true },
   { label: 'Goals', path: '/admin/goals', icon: Target },
   { label: 'Journey', path: '/admin/journey', icon: History },
-  { label: 'Academic Events', path: '/admin/academic-events', icon: CalendarDays },
+  { label: 'Events', path: '/admin/events', icon: CalendarDays },
   { label: 'Projects', path: '/admin/projects', icon: FolderKanban },
   { label: 'Journal', path: '/admin/journal', icon: BookOpen },
   { label: 'Settings', path: '/admin/settings', icon: Settings },

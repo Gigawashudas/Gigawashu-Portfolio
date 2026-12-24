@@ -7,7 +7,7 @@ const navigation = [
   { label: "Home", path: "/" },
   { label: "Journey", path: "/journey" },
   { label: "Projects", path: "/projects" },
-  { label: "Academic Events", path: "/academic-events" },
+  { label: "Events", path: "/events" },
   { label: "About", path: "/about" },
 ];
 

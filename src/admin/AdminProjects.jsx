@@ -170,11 +170,11 @@ function ProjectForm({ initialValue, events, onSave, onClose, saving }) {
 
           <div className="md:col-span-2">
             <div className="mb-3">
-              <p className="text-sm font-medium">Related Academic Events</p>
-              <p className="mt-1 text-xs text-neutral-500">Select events related to this project. The relationship is shared with Academic Events management.</p>
+              <p className="text-sm font-medium">Related Events</p>
+              <p className="mt-1 text-xs text-neutral-500">Select events related to this project. The relationship is shared with Events management.</p>
             </div>
             {events.length === 0 ? (
-              <p className="border border-neutral-800 p-4 text-sm text-neutral-500">No academic events available yet.</p>
+              <p className="border border-neutral-800 p-4 text-sm text-neutral-500">No events available yet.</p>
             ) : (
               <div className="max-h-52 space-y-2 overflow-y-auto border border-neutral-800 p-3">
                 {events.map((item) => (
@@ -306,7 +306,7 @@ export default function AdminProjects() {
   }
 
   async function deleteProject(project) {
-    if (!window.confirm(`Delete "${project.title}"? This will also remove its Academic Event links.`)) return
+    if (!window.confirm(`Delete "${project.title}"? This will also remove its Event links.`)) return
 
     const { error } = await supabase.from('projects').delete().eq('id', project.id)
     if (error) {
@@ -329,7 +329,7 @@ export default function AdminProjects() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-500">Portfolio content</p>
           <h1 className="mt-2 text-3xl font-semibold">Projects</h1>
-          <p className="mt-2 text-sm text-neutral-500">Create and manage projects, publication status and related academic events.</p>
+          <p className="mt-2 text-sm text-neutral-500">Create and manage projects, publication status and related events.</p>
         </div>
         <button onClick={openCreate} className="flex items-center justify-center gap-2 bg-red-600 px-4 py-3 text-sm font-semibold transition hover:bg-red-500">
           <Plus size={17} /> Add Project
@@ -383,7 +383,7 @@ export default function AdminProjects() {
                   <div className="mt-3 flex flex-wrap gap-2 text-xs text-neutral-500">
                     {(project.technologies ?? []).map((technology) => <span key={technology} className="border border-neutral-800 px-2 py-1">{technology}</span>)}
                   </div>
-                  <p className="mt-3 text-xs text-neutral-600">{relatedCount} related academic event{relatedCount === 1 ? '' : 's'} · /projects/{project.slug}</p>
+                  <p className="mt-3 text-xs text-neutral-600">{relatedCount} related event{relatedCount === 1 ? '' : 's'} · /projects/{project.slug}</p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2">
                   {project.repository_url && <a href={project.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository" className="border border-neutral-800 p-2.5 text-neutral-400 hover:text-white"><Code2 size={16} /></a>}

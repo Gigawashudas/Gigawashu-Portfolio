@@ -25,7 +25,7 @@ function AcademicEventDetails() {
       if (!active) return
 
       if (eventError || !eventData) {
-        setError(eventError?.message || 'This academic event could not be found.')
+        setError(eventError?.message || 'This event could not be found.')
         setLoading(false)
         return
       }
@@ -82,8 +82,8 @@ function AcademicEventDetails() {
     return (
       <main className="page-container min-h-[70vh] py-24">
         <p className="text-sm text-[#E32636]">{error}</p>
-        <Link to="/academic-events" className="mt-8 inline-flex items-center gap-2 text-sm text-text-primary">
-          <ArrowLeft size={16} /> Back to Academic Events
+        <Link to="/events" className="mt-8 inline-flex items-center gap-2 text-sm text-text-primary">
+          <ArrowLeft size={16} /> Back to Events
         </Link>
       </main>
     )
@@ -98,10 +98,10 @@ function AcademicEventDetails() {
   return (
     <main className="page-container min-h-[70vh] py-16 sm:py-24">
       <Link
-        to="/academic-events"
+        to="/events"
         className="mb-16 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted transition-colors hover:text-[#E32636]"
       >
-        <ArrowLeft size={15} /> All Academic Events
+        <ArrowLeft size={15} /> All Events
       </Link>
 
       <article>

@@ -33,9 +33,6 @@ function AcademicEvents() {
   return (
     <main className="page-container min-h-[70vh] py-20 sm:py-28">
       <header className="mb-20 border-b border-border pb-12">
-        <p className="mb-8 font-mono text-xs uppercase tracking-[0.25em] text-text-muted">
-          ACADEMIC ARCHIVE
-        </p>
         <h1 className="font-display text-6xl font-normal leading-[0.95] tracking-tight text-text-primary sm:text-7xl md:text-8xl">
           Academic<br />
           <span className="text-[#E32636]">Events.</span>
@@ -56,14 +53,14 @@ function AcademicEvents() {
       </div>
 
       {loading ? (
-        <p className="py-16 text-sm text-text-muted">Loading academic events...</p>
+        <p className="py-16 text-sm text-text-muted">Loading events...</p>
       ) : error ? (
         <p className="py-16 text-sm text-[#E32636]">Unable to load events: {error}</p>
       ) : events.length === 0 ? (
         <div className="border-y border-border py-20">
           <p className="font-display text-3xl text-text-primary">The archive is being built.</p>
           <p className="mt-3 text-sm text-text-muted">
-            Published academic events will appear here.
+            Published events will appear here.
           </p>
         </div>
       ) : (
@@ -97,7 +94,7 @@ function AcademicEvents() {
               </div>
 
               <Link
-                to={`/academic-events/${event.slug}`}
+                to={`/events/${event.slug}`}
                 className="group inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary transition-colors hover:text-[#E32636] md:mt-2"
               >
                 View details

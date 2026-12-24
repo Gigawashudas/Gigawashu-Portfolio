@@ -255,7 +255,7 @@ function ProjectDetails() {
                   </div>
 
                   <Link
-                    to={`/academic-events/${event.slug}`}
+                    to={`/events/${event.slug}`}
                     className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
                   >
                     View Event Details <ArrowUpRight size={15} />
@@ -265,7 +265,7 @@ function ProjectDetails() {
             </div>
           ) : (
             <p className="text-sm text-text-muted">
-              No academic events have been linked to this project.
+              No events have been linked to this project.
             </p>
           )}
         </section>
