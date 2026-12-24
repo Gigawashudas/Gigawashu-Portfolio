@@ -6,6 +6,10 @@ import {
   Send,
   CheckCircle2,
   AlertCircle,
+  Github,
+  Linkedin,
+  Instagram,
+  Facebook,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -18,10 +22,10 @@ const navigation = [
 ]
 
 const socialLinks = [
-  { label: 'GitHub', url: 'https://github.com/Gigawashudas' },
-  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gigawashudas/' },
-  { label: 'Instagram', url: 'https://www.instagram.com/hreevu/' },
-  { label: 'Facebook', url: 'https://www.facebook.com/hreevud' },
+  { label: 'GitHub', url: 'https://github.com/Gigawashudas', icon: Github },
+  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gigawashudas/', icon: Linkedin },
+  { label: 'Instagram', url: 'https://www.instagram.com/hreevu/', icon: Instagram },
+  { label: 'Facebook', url: 'https://www.facebook.com/hreevud', icon: Facebook },
 ]
 
 const initialForm = {
@@ -242,22 +246,23 @@ function Footer() {
         {/* Social links row */}
         <div className="border-t border-[#A8AAA6]/20 py-7">
           <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5 sm:justify-between">
-            {socialLinks.map((item) => (
-              <a
-                key={item.label}
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Visit my ${item.label} profile`}
-                className="group inline-flex items-center gap-2.5 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
-              >
-                <span>{item.label}</span>
-                <ArrowUpRight
-                  size={13}
-                  className="text-text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#E32636]"
-                />
-              </a>
-            ))}
+            {socialLinks.map((item) => {
+              const Icon = item.icon
+
+              return (
+                <a
+                  key={item.label}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Visit my ${item.label} profile`}
+                  title={item.label}
+                  className="group inline-flex items-center justify-center text-text-muted transition-all duration-200 hover:-translate-y-1 hover:text-[#E32636]"
+                >
+                  <Icon size={21} strokeWidth={1.7} />
+                </a>
+              )
+            })}
           </div>
         </div>
 
