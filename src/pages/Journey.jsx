@@ -208,9 +208,6 @@ export default function Journey() {
                   </span>
 
                   <div className="min-w-0">
-                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
-                      GOAL
-                    </p>
                     <h2 className="break-words text-xl font-medium leading-tight text-text-primary transition-colors group-hover:text-accent sm:text-2xl md:text-3xl">
                       {goal.title}
                     </h2>
