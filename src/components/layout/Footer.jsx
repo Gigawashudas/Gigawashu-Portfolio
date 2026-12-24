@@ -94,10 +94,6 @@ function Footer() {
 
           {/* Navigation */}
           <section>
-            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-              01 / LINKS
-            </p>
-
             <h2 className="mt-5 text-xl font-semibold text-text-primary">
               Explore.
             </h2>
@@ -126,10 +122,6 @@ function Footer() {
 
           {/* Inspiration */}
           <section>
-            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-              02 / INSPIRATION
-            </p>
-
             <h2 className="mt-5 text-xl font-semibold text-text-primary">
               Beat It.
             </h2>
@@ -156,10 +148,6 @@ function Footer() {
 
           {/* Message form */}
           <section>
-            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-              03 / MESSAGE
-            </p>
-
             <h2 className="mt-5 text-xl font-semibold text-text-primary">
               Let's talk.
             </h2>
