@@ -86,3 +86,68 @@
     transform: none;
   }
 }
+
+
+/* Hero atmospheric technical background */
+.hero-background {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(227, 38, 54, 0.075), transparent 48%),
+    #090a0a;
+}
+
+.hero-background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(168, 170, 166, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 170, 166, 0.045) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at center, black 15%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 15%, transparent 85%);
+}
+
+.hero-background::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  width: min(65vw, 760px);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(227, 38, 54, 0.10) 0%,
+    rgba(227, 38, 54, 0.035) 35%,
+    transparent 70%
+  );
+  filter: blur(28px);
+  animation: hero-ambient-glow 9s ease-in-out infinite alternate;
+}
+
+.hero-background > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes hero-ambient-glow {
+  from {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-background::after {
+    animation: none;
+  }
+}

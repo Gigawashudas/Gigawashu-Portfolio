@@ -21,6 +21,7 @@ import AdminGoals from '../admin/AdminGoals.jsx'
 import AdminGoalDetails from '../admin/AdminGoalDetails.jsx'
 import AdminTaskDetails from '../admin/AdminTaskDetails.jsx'
 import AdminAcademicEvents from '../admin/AdminAcademicEvents.jsx'
+import AdminProjects from '../admin/AdminProjects.jsx'
 
 const router = createBrowserRouter([
   {
@@ -56,6 +57,7 @@ const router = createBrowserRouter([
           { path: 'goals/:goalId', element: <AdminGoalDetails /> },
           { path: 'goals/:goalId/tasks/:taskId', element: <AdminTaskDetails /> },
           { path: 'academic-events', element: <AdminAcademicEvents /> },
+          { path: 'projects', element: <AdminProjects /> },
           { path: 'journey', element: <Journey /> },
         ],
       },

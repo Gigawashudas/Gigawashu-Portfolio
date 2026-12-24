@@ -50,7 +50,7 @@ function AppLayout() {
         </div>
       </main>
 
-      <Footer />
+      {location.pathname !== '/projects' && <Footer />}
     </div>
   )
 }

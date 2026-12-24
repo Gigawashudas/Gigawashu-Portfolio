@@ -54,10 +54,10 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
 
-  --font-display: "Cormorant Garamond", serif;
-  --font-heading: "Manrope", sans-serif;
+  --font-display: "Inter", sans-serif;
+  --font-heading: "Inter", sans-serif;
   --font-body: "Inter", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-mono: "Inter", sans-serif;
 }
 
 * {
@@ -120,11 +120,11 @@ svg {
 }
 
 .display-font {
-  font-family: "Cormorant Garamond", serif;
+  font-family: "Inter", sans-serif;
 }
 
 .heading-font {
-  font-family: "Manrope", sans-serif;
+  font-family: "Inter", sans-serif;
 }
 
 .body-font {
@@ -132,7 +132,7 @@ svg {
 }
 
 .mono-font {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "Inter", sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {
