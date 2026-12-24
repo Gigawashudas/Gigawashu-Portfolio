@@ -1,14 +1,20 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ArrowUp, Send, CheckCircle2, AlertCircle } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ArrowUp,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
 const navigation = [
   { label: 'Home', to: '/' },
-  { label: 'Journey', to: '/journey' },
+  { label: 'About', to: '/about' },
   { label: 'Projects', to: '/projects' },
   { label: 'Events', to: '/events' },
-  { label: 'About', to: '/about' },
+  { label: 'Journey', to: '/journey' },
 ]
 
 const initialForm = {
@@ -18,7 +24,7 @@ const initialForm = {
 }
 
 const fieldClass =
-  'w-full border-b border-[#A8AAA6]/30 bg-transparent px-0 py-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[#E32636]'
+  'w-full border-b border-[#A8AAA6]/30 bg-transparent px-0 py-2.5 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[#E32636]'
 
 function Footer() {
   const [form, setForm] = useState(initialForm)
@@ -45,7 +51,10 @@ function Footer() {
     }
 
     if (name.length > 100 || email.length > 254 || message.length > 5000) {
-      setFeedback({ type: 'error', message: 'One or more fields exceed the allowed length.' })
+      setFeedback({
+        type: 'error',
+        message: 'One or more fields exceed the allowed length.',
+      })
       return
     }
 
@@ -76,42 +85,107 @@ function Footer() {
 
   return (
     <footer className="relative border-t border-[#A8AAA6]/25">
-      <div className="page-container py-10 sm:py-12 lg:py-14">
-        <div className="grid gap-10 lg:grid-cols-[0.9fr_1.25fr_0.7fr] lg:gap-12">
+      <div className="page-container py-8 sm:py-10">
 
-          {/* Brand */}
-          <div className="max-w-sm">
+        {/* Intro */}
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div>
             <Link
               to="/"
-              className="inline-flex items-baseline font-heading text-2xl font-extrabold tracking-[0.13em] text-text-primary transition-colors hover:text-[#A8AAA6]"
+              className="inline-flex items-baseline text-2xl font-extrabold tracking-[0.13em] text-[#A8AAA6] transition-colors hover:text-text-primary"
             >
               GIGAWASHU<span className="text-[#E32636]">.</span>
             </Link>
 
-            <p className="mt-4 max-w-sm text-sm leading-7 text-text-secondary">
-              A record of ideas explored, knowledge pursued, work created, and
-              the journey of continuous growth.
+            <h2 className="mt-4 text-2xl font-semibold leading-tight text-text-primary sm:text-3xl">
+              A space for ideas,
+              <br />
+              <span className="text-[#E32636]">work & progress.</span>
+            </h2>
+
+            <p className="mt-3 max-w-lg text-sm leading-6 text-text-secondary">
+              Documenting the process of learning, building, exploring and
+              moving forward.
+            </p>
+          </div>
+
+          <span className="self-start border border-[#A8AAA6]/25 px-3 py-2 font-mono text-[10px] tracking-[0.16em] text-text-muted">
+            PERSONAL PORTFOLIO
+          </span>
+        </div>
+
+        {/* Main Footer Content */}
+        <div className="mt-8 grid gap-9 border-t border-[#A8AAA6]/20 pt-7 sm:grid-cols-2 lg:grid-cols-[0.9fr_0.75fr_1.35fr] lg:gap-12">
+
+          {/* Navigation */}
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
+              01 / EXPLORE
+            </p>
+
+            <nav className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4">
+              {navigation.map((item, index) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="group flex items-center justify-between gap-2 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] text-[#E32636]/75">
+                      0{index + 1}
+                    </span>
+                    {item.label}
+                  </span>
+                  <ArrowUpRight
+                    size={13}
+                    className="shrink-0 opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
+                  />
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          {/* Connect */}
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
+              02 / CONNECT
+            </p>
+
+            <h3 className="mt-5 text-lg font-semibold text-text-primary">
+              Find a way to connect.
+            </h3>
+
+            <p className="mt-2 text-sm leading-6 text-text-secondary">
+              Have a question, an opportunity or something worth discussing?
             </p>
 
             <Link
               to="/contact"
-              className="mt-6 inline-flex items-center gap-2 border-b border-[#E32636]/60 pb-1.5 text-sm font-medium text-text-primary transition-colors hover:text-[#E32636]"
+              className="group mt-5 inline-flex items-center gap-2 border-b border-[#E32636]/50 pb-1.5 text-sm font-medium text-text-primary transition-colors hover:text-[#E32636]"
             >
-              Start a conversation <ArrowUpRight size={15} />
+              Contact page
+              <ArrowUpRight
+                size={14}
+                className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
             </Link>
           </div>
 
-          {/* Contact form */}
+          {/* Contact Form */}
           <div>
-            <p className="font-mono text-[10px] tracking-[0.2em] text-[#A8AAA6]">
-              GET IN TOUCH
+            <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
+              03 / MESSAGE
             </p>
 
-            <h2 className="mt-3 text-xl font-semibold text-text-primary">
-              Let's start a conversation.
-            </h2>
+            <h3 className="mt-5 text-lg font-semibold text-text-primary">
+              Let's talk.
+            </h3>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <p className="mt-2 text-sm text-text-secondary">
+              Send a message directly through this form.
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="sr-only">Your name</span>
@@ -151,18 +225,18 @@ function Footer() {
                   value={form.message}
                   onChange={handleChange}
                   placeholder="Write your message..."
-                  rows={3}
+                  rows={2}
                   maxLength={5000}
                   required
                   className={`${fieldClass} resize-y`}
                 />
               </label>
 
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 bg-[#E32636] px-5 py-3 text-xs font-semibold tracking-wide text-white transition-colors hover:bg-[#c91f30] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 bg-[#E32636] px-4 py-2.5 text-xs font-semibold tracking-wide text-white transition-colors hover:bg-[#c91f30] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? 'SENDING...' : 'SEND MESSAGE'}
                   <Send size={13} />
@@ -187,44 +261,10 @@ function Footer() {
               </div>
             </form>
           </div>
-
-          {/* Navigation */}
-          <div className="grid grid-cols-2 gap-8 lg:grid-cols-1 lg:gap-7">
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.2em] text-[#A8AAA6]">
-                EXPLORE
-              </p>
-
-              <nav className="mt-5 flex flex-col items-start gap-3">
-                {navigation.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className="text-sm text-text-secondary transition-colors hover:text-[#E32636]"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.2em] text-[#A8AAA6]">
-                CONNECT
-              </p>
-
-              <Link
-                to="/contact"
-                className="mt-5 inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
-              >
-                Contact <ArrowUpRight size={14} />
-              </Link>
-            </div>
-          </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="mt-10 flex flex-col gap-4 border-t border-[#A8AAA6]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Bottom Bar */}
+        <div className="mt-8 flex flex-col gap-3 border-t border-[#A8AAA6]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-mono text-[10px] tracking-wider text-text-muted">
             © {new Date().getFullYear()} GIGAWASHU DAS
           </p>
@@ -238,9 +278,10 @@ function Footer() {
             className="group inline-flex items-center gap-2 self-start font-mono text-[10px] tracking-[0.15em] text-text-secondary transition-colors hover:text-[#E32636] sm:self-auto"
           >
             BACK TO TOP
-            <span className="transition-transform group-hover:-translate-y-1">
-              <ArrowUp size={13} />
-            </span>
+            <ArrowUp
+              size={13}
+              className="transition-transform group-hover:-translate-y-1"
+            />
           </a>
         </div>
       </div>
