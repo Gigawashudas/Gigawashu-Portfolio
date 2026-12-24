@@ -17,7 +17,12 @@ const navigation = [
   { label: 'Journey', to: '/journey' },
 ]
 
-const socialLinks = []
+const socialLinks = [
+  { label: 'GitHub', url: 'https://github.com/Gigawashudas' },
+  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gigawashudas/' },
+  { label: 'Instagram', url: 'https://www.instagram.com/hreevu/' },
+  { label: 'Facebook', url: 'https://www.facebook.com/hreevud' },
+]
 
 const initialForm = {
   name: '',
