@@ -240,36 +240,29 @@ function Footer() {
         </div>
 
         {/* Social links row */}
-        <div className="border-t border-[#A8AAA6]/20 py-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.18em] text-[#A8AAA6]">
-                SOCIAL LINKS
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                Find me online.
-              </p>
-            </div>
+        <div className="border-t border-[#A8AAA6]/20 py-7">
+          <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5 sm:justify-between">
+            {socialLinks.map((item) => {
+              const Icon = item.icon
 
-            {socialLinks.length > 0 && (
-              <div className="flex flex-wrap gap-x-8 gap-y-4">
-                {socialLinks.map((item) => (
-                  <a
-                    key={item.label}
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
-                  >
-                    {item.label}
-                    <ArrowUpRight
-                      size={13}
-                      className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                    />
-                  </a>
-                ))}
-              </div>
-            )}
+              return (
+                <a
+                  key={item.label}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Visit my ${item.label} profile`}
+                  className="group inline-flex items-center gap-2.5 text-sm text-text-secondary transition-colors hover:text-[#E32636]"
+                >
+                  <Icon size={17} className="transition-colors group-hover:text-[#E32636]" />
+                  <span>{item.label}</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="text-text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#E32636]"
+                  />
+                </a>
+              )
+            })}
           </div>
         </div>
 
