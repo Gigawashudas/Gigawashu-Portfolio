@@ -6,10 +6,6 @@ import {
   Send,
   CheckCircle2,
   AlertCircle,
-  Github,
-  Linkedin,
-  Instagram,
-  Facebook,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -22,10 +18,10 @@ const navigation = [
 ]
 
 const socialLinks = [
-  { label: 'GitHub', url: 'https://github.com/Gigawashudas', icon: Github },
-  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gigawashudas/', icon: Linkedin },
-  { label: 'Instagram', url: 'https://www.instagram.com/hreevu/', icon: Instagram },
-  { label: 'Facebook', url: 'https://www.facebook.com/hreevud', icon: Facebook },
+  { label: 'GitHub', url: 'https://github.com/Gigawashudas', icon: 'github' },
+  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gigawashudas/', icon: 'linkedin' },
+  { label: 'Instagram', url: 'https://www.instagram.com/hreevu/', icon: 'instagram' },
+  { label: 'Facebook', url: 'https://www.facebook.com/hreevud', icon: 'facebook' },
 ]
 
 const initialForm = {
@@ -246,23 +242,40 @@ function Footer() {
         {/* Social links row */}
         <div className="border-t border-[#A8AAA6]/20 py-7">
           <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5 sm:justify-between">
-            {socialLinks.map((item) => {
-              const Icon = item.icon
-
-              return (
-                <a
-                  key={item.label}
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Visit my ${item.label} profile`}
-                  title={item.label}
-                  className="group inline-flex items-center justify-center text-text-muted transition-all duration-200 hover:-translate-y-1 hover:text-[#E32636]"
-                >
-                  <Icon size={21} strokeWidth={1.7} />
-                </a>
-              )
-            })}
+            {socialLinks.map((item) => (
+              <a
+                key={item.label}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Visit my ${item.label} profile`}
+                title={item.label}
+                className="group inline-flex items-center justify-center text-text-muted transition-all duration-200 hover:-translate-y-1 hover:text-[#E32636]"
+              >
+                {item.icon === 'github' && (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.08c-3.1.68-3.75-1.32-3.75-1.32-.5-1.3-1.23-1.65-1.23-1.65-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15.99 1.7 2.6 1.21 3.23.93.1-.72.39-1.21.7-1.49-2.47-.28-5.07-1.24-5.07-5.5 0-1.21.43-2.2 1.15-2.97-.12-.28-.5-1.41.11-2.94 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.05-1.14 3.05-1.14.61 1.53.23 2.66.11 2.94.72.77 1.15 1.76 1.15 2.97 0 4.27-2.6 5.21-5.08 5.49.4.35.75 1.02.75 2.06v3.09c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/>
+                  </svg>
+                )}
+                {item.icon === 'linkedin' && (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                    <path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM7.93 18.34H4.96V9h2.97v9.34ZM6.45 7.72a1.72 1.72 0 1 1 0-3.44 1.72 1.72 0 0 1 0 3.44Zm12.03 10.62h-2.97v-4.54c0-1.08-.02-2.47-1.5-2.47-1.5 0-1.73 1.17-1.73 2.39v4.62H9.31V9h2.85v1.28h.04c.4-.74 1.37-1.52 2.82-1.52 3.01 0 3.56 1.98 3.56 4.56v5.02Z"/>
+                  </svg>
+                )}
+                {item.icon === 'instagram' && (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="5"/>
+                    <circle cx="12" cy="12" r="4"/>
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+                  </svg>
+                )}
+                {item.icon === 'facebook' && (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                    <path d="M13.4 21v-8.2h2.76l.41-3.2H13.4V7.56c0-.93.26-1.56 1.59-1.56h1.7V3.14A22.5 22.5 0 0 0 14.2 3c-2.47 0-4.16 1.5-4.16 4.27V9.6H7.25v3.2h2.79V21h3.36Z"/>
+                  </svg>
+                )}
+              </a>
+            ))}
           </div>
         </div>
 
