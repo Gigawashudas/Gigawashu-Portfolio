@@ -241,7 +241,7 @@ function Footer() {
 
         {/* Social links row */}
         <div className="border-t border-[#A8AAA6]/20 py-7">
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-5 sm:gap-x-12">
+          <div className="flex flex-nowrap items-center justify-center gap-x-3 sm:gap-x-8">
             {socialLinks.map((item) => (
               <a
                 key={item.label}
