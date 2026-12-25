@@ -286,43 +286,54 @@ export default function AdminProjectDetails() {
       setEvents([])
     }
 
-    async function loadChildren(parentId) {
-      const { data, error } = await supabase
+    // Load descendants level-by-level in batches instead of
+    // issuing a separate database query for every parent task.
+    const allTasks = [...(rootTasks ?? [])]
+    const loadedIds = new Set(allTasks.map((task) => task.id))
+    let parentIds = allTasks.map((task) => task.id)
+
+    while (parentIds.length) {
+      const { data: children, error: childrenError } = await supabase
         .from('tasks')
         .select('id, title, status, parent_task_id, sort_order')
-        .eq('parent_task_id', parentId)
+        .in('parent_task_id', parentIds)
         .order('sort_order', { ascending: true })
 
-      if (error) {
-        showToast('error', error.message)
-        return []
+      if (childrenError) {
+        showToast('error', childrenError.message)
+        break
       }
 
-      return Promise.all(
-        (data ?? []).map(async (child) => ({
-          ...child,
-          children: await loadChildren(child.id),
-        }))
+      const newChildren = (children ?? []).filter(
+        (task) => !loadedIds.has(task.id)
       )
+
+      newChildren.forEach((task) => {
+        loadedIds.add(task.id)
+        allTasks.push(task)
+      })
+
+      parentIds = newChildren.map((task) => task.id)
     }
 
-    const tree = await Promise.all(
-      (rootTasks ?? []).map(async (task) => ({
-        ...task,
-        children: await loadChildren(task.id),
-      }))
+    const taskMap = new Map(
+      allTasks.map((task) => [task.id, { ...task, children: [] }])
     )
+    const tree = []
+
+    for (const task of allTasks) {
+      const node = taskMap.get(task.id)
+
+      if (task.parent_task_id && taskMap.has(task.parent_task_id)) {
+        taskMap.get(task.parent_task_id).children.push(node)
+      } else {
+        tree.push(node)
+      }
+    }
 
     setTaskTree(tree)
 
-    const taskIds = []
-    function collectTaskIds(items) {
-      for (const item of items) {
-        taskIds.push(item.id)
-        collectTaskIds(item.children ?? [])
-      }
-    }
-    collectTaskIds(tree)
+    const taskIds = allTasks.map((task) => task.id)
 
     if (taskIds.length) {
       const { data: deliverableData, error: deliverableError } = await supabase

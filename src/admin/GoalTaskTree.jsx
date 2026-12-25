@@ -370,21 +370,25 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
     setLoading(true)
 
-    const { data: projectData, error: projectError } = await supabase
-      .from('projects')
-      .select('id, title, status')
-      .order('title', { ascending: true })
+    const [
+      { data: projectData, error: projectError },
+      { data: links, error: linkError },
+    ] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id, title, status')
+        .order('title', { ascending: true }),
+      supabase
+        .from('task_goals')
+        .select('task_id')
+        .eq('goal_id', goalId),
+    ])
 
     if (projectError) {
       showToast('error', `Could not load Projects: ${projectError.message}`)
     } else {
       setProjects(projectData ?? [])
     }
-
-    const { data: links, error: linkError } = await supabase
-      .from('task_goals')
-      .select('task_id')
-      .eq('goal_id', goalId)
 
     if (linkError) {
       showToast('error', linkError.message)

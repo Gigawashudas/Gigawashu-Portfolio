@@ -427,11 +427,22 @@ function ProjectDetails() {
 
       setProject(projectData)
 
-      // Load related academic events.
-      const { data: linksData, error: linksError } = await supabase
-        .from('event_projects')
-        .select('event_id')
-        .eq('project_id', projectData.id)
+      // Load event links and root tasks concurrently.
+      const [
+        { data: linksData, error: linksError },
+        { data: rootTasks, error: rootError },
+      ] = await Promise.all([
+        supabase
+          .from('event_projects')
+          .select('event_id')
+          .eq('project_id', projectData.id),
+        supabase
+          .from('tasks')
+          .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
+          .eq('project_id', projectData.id)
+          .is('parent_task_id', null)
+          .order('sort_order', { ascending: true }),
+      ])
 
       if (!active) return
 
@@ -455,15 +466,6 @@ function ProjectDetails() {
         }
       }
 
-      // Load the single main task associated with this project.
-      const { data: rootTasks, error: rootError } = await supabase
-        .from('tasks')
-        .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
-        .eq('project_id', projectData.id)
-        .is('parent_task_id', null)
-        .order('sort_order', { ascending: true })
-
-      if (!active) return
 
       if (rootError) {
         setTaskError(rootError.message)
@@ -502,12 +504,27 @@ function ProjectDetails() {
         parentIds = newChildren.map((task) => task.id)
       }
 
+      setTaskTree(buildTaskTree(allTasks))
+
+      // Activity history and deliverables are independent queries.
       if (allTasks.length) {
-        const { data: activityData, error: activityError } = await supabase
-          .from('task_activity_entries')
-          .select('id, task_id, event_type, details, occurred_at')
-          .in('task_id', allTasks.map((task) => task.id))
-          .order('occurred_at', { ascending: false })
+        const allTaskIds = allTasks.map((task) => task.id)
+
+        const [
+          { data: activityData, error: activityError },
+          { data: deliverableData, error: deliverableError },
+        ] = await Promise.all([
+          supabase
+            .from('task_activity_entries')
+            .select('id, task_id, event_type, details, occurred_at')
+            .in('task_id', allTaskIds)
+            .order('occurred_at', { ascending: false }),
+          supabase
+            .from('task_deliverables')
+            .select('id, task_id, title, description, content, sort_order, created_at')
+            .in('task_id', allTaskIds)
+            .order('sort_order', { ascending: true }),
+        ])
 
         if (!active) return
 
@@ -521,18 +538,6 @@ function ProjectDetails() {
           }
           setActivityByTask(grouped)
         }
-      }
-
-      setTaskTree(buildTaskTree(allTasks))
-
-      if (allTasks.length) {
-        const { data: deliverableData, error: deliverableError } = await supabase
-          .from('task_deliverables')
-          .select('id, task_id, title, description, content, sort_order, created_at')
-          .in('task_id', allTasks.map((task) => task.id))
-          .order('sort_order', { ascending: true })
-
-        if (!active) return
 
         if (deliverableError) {
           setTaskError((current) => current || deliverableError.message)
