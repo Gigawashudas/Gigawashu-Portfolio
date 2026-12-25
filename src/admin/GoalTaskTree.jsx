@@ -185,19 +185,22 @@ function TaskBranch({
             {!hasChildren && (
               <button
                 type="button"
+                role="checkbox"
+                aria-checked={completed}
+                aria-label={completed ? `Reopen ${task.title}` : `Complete ${task.title}`}
                 onClick={() => onToggle(task)}
                 disabled={busyTaskId === task.id}
-                className={`mt-0.5 shrink-0 border px-3 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                   completed
-                    ? 'border-red-900/60 text-red-400 hover:bg-red-950/30'
-                    : 'border-neutral-700 text-neutral-300 hover:border-red-700 hover:text-red-400'
+                    ? 'border-red-500 bg-red-500 text-white'
+                    : 'border-neutral-600 bg-transparent text-transparent hover:border-red-500'
                 }`}
               >
-                {busyTaskId === task.id
-                  ? 'Updating...'
-                  : completed
-                    ? 'Reopen'
-                    : 'Mark as Complete'}
+                {busyTaskId === task.id ? (
+                  <RefreshCw size={12} className="animate-spin text-red-400" />
+                ) : completed ? (
+                  <Check size={13} strokeWidth={3} />
+                ) : null}
               </button>
             )}
 
