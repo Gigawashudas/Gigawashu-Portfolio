@@ -355,7 +355,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
   const [statusTarget, setStatusTarget] = useState(null)
   const [completionOutcome, setCompletionOutcome] = useState({
     summary: '',
-    deliverables: '',
+    deliverables: [],
     evidence: '',
     completionDate: new Date().toLocaleDateString('en-CA'),
   })
@@ -553,7 +553,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     if (task.status !== 'completed') {
       setCompletionOutcome({
         summary: '',
-        deliverables: '',
+        deliverables: [],
         evidence: '',
         completionDate: new Date().toLocaleDateString('en-CA'),
       })
@@ -583,7 +583,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       ? { previous_completed_at: task.completed_at }
       : {
           outcome_summary: completionOutcome.summary.trim(),
-          deliverables: completionOutcome.deliverables.trim(),
+          deliverables: '',
           evidence: completionOutcome.evidence.trim(),
           completion_date: completionOutcome.completionDate,
         }
@@ -607,6 +607,79 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
       activityEntryId = activityEntry.id
 
+      if (!isReopening) {
+        const { data: summaryRecord, error: summaryError } = await supabase
+          .from('task_completion_summaries')
+          .insert({
+            task_id: task.id,
+            completion_activity_id: activityEntryId,
+            summary: completionOutcome.summary.trim(),
+            completion_date: completionOutcome.completionDate || null,
+          })
+          .select('id')
+          .single()
+
+        if (summaryError) {
+          throw new Error(`Could not save Completion Summary: ${summaryError.message}`)
+        }
+
+        const { error: summaryVersionError } = await supabase
+          .from('task_completion_summary_versions')
+          .insert({
+            summary_id: summaryRecord.id,
+            version_number: 1,
+            summary: completionOutcome.summary.trim(),
+          })
+
+        if (summaryVersionError) {
+          throw new Error(`Could not save Summary version: ${summaryVersionError.message}`)
+        }
+
+        for (const [index, deliverable] of completionOutcome.deliverables.entries()) {
+          if (!deliverable.title.trim()) continue
+
+          const blocks = deliverable.blocks
+            .filter((block) => block.content.trim())
+            .map((block) => ({
+              id: block.id,
+              type: block.type,
+              content: block.content.trim(),
+            }))
+
+          if (!blocks.length) continue
+
+          const { data: savedDeliverable, error: deliverableError } = await supabase
+            .from('task_deliverables')
+            .insert({
+              task_id: task.id,
+              completion_activity_id: activityEntryId,
+              title: deliverable.title.trim(),
+              content: blocks,
+              sort_order: index,
+            })
+            .select('id, title, description, content')
+            .single()
+
+          if (deliverableError) {
+            throw new Error(`Could not save Deliverable: ${deliverableError.message}`)
+          }
+
+          const { error: versionError } = await supabase
+            .from('task_deliverable_versions')
+            .insert({
+              deliverable_id: savedDeliverable.id,
+              version_number: 1,
+              title: savedDeliverable.title,
+              description: savedDeliverable.description,
+              content: savedDeliverable.content,
+            })
+
+          if (versionError) {
+            throw new Error(`Could not save Deliverable version: ${versionError.message}`)
+          }
+        }
+      }
+
       const { error: updateError } = await supabase
         .from('tasks')
         .update({
@@ -629,6 +702,18 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       setStatusTarget(null)
       showToast('success', isReopening ? 'Task reopened.' : 'Task completed.')
     } catch (error) {
+      if (activityEntryId) {
+        await supabase
+          .from('task_deliverables')
+          .delete()
+          .eq('completion_activity_id', activityEntryId)
+
+        await supabase
+          .from('task_activity_entries')
+          .delete()
+          .eq('id', activityEntryId)
+      }
+
       console.error('Task status change failed:', error)
       showToast(
         'error',
@@ -834,20 +919,176 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-neutral-300">
-                    Deliverables <span className="text-neutral-600">(optional)</span>
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={completionOutcome.deliverables}
-                    onChange={(event) => setCompletionOutcome((current) => ({
-                      ...current,
-                      deliverables: event.target.value,
-                    }))}
-                    placeholder="What was produced or delivered?"
-                    className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
-                  />
+                <div className="space-y-4 border-t border-neutral-800 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-300">
+                        Deliverables
+                      </label>
+                      <p className="mt-1 text-[11px] text-neutral-600">
+                        Add independent outputs with multiple content blocks.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCompletionOutcome((current) => ({
+                        ...current,
+                        deliverables: [
+                          ...current.deliverables,
+                          {
+                            id: crypto.randomUUID(),
+                            title: '',
+                            blocks: [{
+                              id: crypto.randomUUID(),
+                              type: 'paragraph',
+                              content: '',
+                            }],
+                          },
+                        ],
+                      }))}
+                      className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 hover:text-white"
+                    >
+                      <Plus size={14} /> Add Deliverable
+                    </button>
+                  </div>
+
+                  {completionOutcome.deliverables.map((deliverable, deliverableIndex) => (
+                    <div key={deliverable.id} className="space-y-3 border border-neutral-800 bg-[#0d1010] p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-medium text-neutral-300">
+                          Deliverable {deliverableIndex + 1}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setCompletionOutcome((current) => ({
+                            ...current,
+                            deliverables: current.deliverables.filter((item) => item.id !== deliverable.id),
+                          }))}
+                          className="text-xs text-red-400 hover:text-red-300"
+                        >
+                          Remove
+                        </button>
+                      </div>
+
+                      <input
+                        value={deliverable.title}
+                        onChange={(event) => setCompletionOutcome((current) => ({
+                          ...current,
+                          deliverables: current.deliverables.map((item) =>
+                            item.id === deliverable.id
+                              ? { ...item, title: event.target.value }
+                              : item
+                          ),
+                        }))}
+                        placeholder="Deliverable title"
+                        className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+                      />
+
+                      {deliverable.blocks.map((block, blockIndex) => (
+                        <div key={block.id} className="space-y-2 border-l-2 border-neutral-800 pl-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <select
+                              value={block.type}
+                              onChange={(event) => setCompletionOutcome((current) => ({
+                                ...current,
+                                deliverables: current.deliverables.map((item) =>
+                                  item.id === deliverable.id
+                                    ? {
+                                        ...item,
+                                        blocks: item.blocks.map((entry) =>
+                                          entry.id === block.id
+                                            ? { ...entry, type: event.target.value }
+                                            : entry
+                                        ),
+                                      }
+                                    : item
+                                ),
+                              }))}
+                              className="border border-neutral-800 bg-[#090A0A] px-2 py-2 text-xs text-neutral-300 outline-none"
+                            >
+                              <option value="heading">Heading</option>
+                              <option value="paragraph">Paragraph</option>
+                              <option value="code">Code</option>
+                              <option value="table">Table</option>
+                              <option value="image">Image URL</option>
+                              <option value="file">File URL</option>
+                              <option value="link">Link</option>
+                            </select>
+
+                            <button
+                              type="button"
+                              onClick={() => setCompletionOutcome((current) => ({
+                                ...current,
+                                deliverables: current.deliverables.map((item) =>
+                                  item.id === deliverable.id
+                                    ? { ...item, blocks: item.blocks.filter((entry) => entry.id !== block.id) }
+                                    : item
+                                ),
+                              }))}
+                              className="text-[11px] text-neutral-500 hover:text-red-400"
+                            >
+                              Remove block
+                            </button>
+                          </div>
+
+                          <textarea
+                            rows={block.type === 'code' || block.type === 'table' ? 5 : 3}
+                            value={block.content}
+                            onChange={(event) => setCompletionOutcome((current) => ({
+                              ...current,
+                              deliverables: current.deliverables.map((item) =>
+                                item.id === deliverable.id
+                                  ? {
+                                      ...item,
+                                      blocks: item.blocks.map((entry) =>
+                                        entry.id === block.id
+                                          ? { ...entry, content: event.target.value }
+                                          : entry
+                                      ),
+                                    }
+                                  : item
+                              ),
+                            }))}
+                            placeholder={
+                              block.type === 'code' ? 'Paste code...' :
+                              block.type === 'table' ? 'Add table data...' :
+                              block.type === 'image' ? 'Image URL...' :
+                              block.type === 'file' ? 'File URL...' :
+                              block.type === 'link' ? 'URL or link description...' :
+                              block.type === 'heading' ? 'Heading text...' :
+                              'Write content...'
+                            }
+                            className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+                          />
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() => setCompletionOutcome((current) => ({
+                          ...current,
+                          deliverables: current.deliverables.map((item) =>
+                            item.id === deliverable.id
+                              ? {
+                                  ...item,
+                                  blocks: [
+                                    ...item.blocks,
+                                    {
+                                      id: crypto.randomUUID(),
+                                      type: 'paragraph',
+                                      content: '',
+                                    },
+                                  ],
+                                }
+                              : item
+                          ),
+                        }))}
+                        className="text-xs text-red-400 hover:text-red-300"
+                      >
+                        + Add content block
+                      </button>
+                    </div>
+                  ))}
                 </div>
 
                 <div>
