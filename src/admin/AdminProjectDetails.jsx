@@ -350,9 +350,28 @@ export default function AdminProjectDetails() {
             </div>
 
             {projectTasks.length ? (
-              <div className="mt-6 space-y-3">
-                {projectTasks.map((task) => (
-                  <TaskNode key={task.id} task={task} />
+              <div className="mt-6 space-y-7">
+                {projectTasks.map((section, index) => (
+                  <div key={section.id}>
+                    <div className="mb-3 flex items-start gap-3 border-b border-neutral-800 pb-3">
+                      <span className="pt-0.5 text-xs font-semibold tracking-wider text-emerald-500">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-neutral-200">
+                        {section.title}
+                      </h3>
+                    </div>
+
+                    <div className="space-y-3 pl-3 sm:pl-5">
+                      {section.children?.length ? (
+                        section.children.map((task) => (
+                          <TaskNode key={task.id} task={task} />
+                        ))
+                      ) : (
+                        <TaskNode task={section} />
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : (
