@@ -537,6 +537,9 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
     setBusyTaskId(task.id)
 
+    let activityEntryId = null
+    let succeeded = false
+
     const details = isReopening
       ? { previous_completed_at: task.completed_at }
       : {
@@ -546,81 +549,83 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           completion_date: completionOutcome.completionDate,
         }
 
-    // Save a new permanent completion outcome entry first.
-    let activityEntryId = null
-
-    if (!isReopening) {
-      const { data: activityEntry, error: activityError } = await supabase
-        .from('task_activity_entries')
-        .insert({
-          task_id: task.id,
-          event_type: 'completed',
-          details,
-        })
-        .select('id')
-        .single()
-
-      if (activityError) {
-        setBusyTaskId('')
-        showToast('error', `Could not save completion history: ${activityError.message}`)
-        return
-      }
-
-      activityEntryId = activityEntry.id
-    }
-
-    const { error: updateError } = await supabase
-      .from('tasks')
-      .update({
-        status: nextStatus,
-        completed_at: isReopening ? null : new Date().toISOString(),
-      })
-      .eq('id', task.id)
-
-    if (updateError) {
-      // Remove the new completion event if the task update fails.
-      if (activityEntryId) {
-        await supabase
+    try {
+      if (!isReopening) {
+        const { data: activityEntry, error: activityError } = await supabase
           .from('task_activity_entries')
-          .delete()
-          .eq('id', activityEntryId)
-      }
-
-      setBusyTaskId('')
-      showToast('error', updateError.message)
-      return
-    }
-
-    // Reopening adds a separate event without deleting previous outcomes.
-    if (isReopening) {
-      const { error: activityError } = await supabase
-        .from('task_activity_entries')
-        .insert({
-          task_id: task.id,
-          event_type: 'reopened',
-          details,
-        })
-
-      if (activityError) {
-        // Restore completed status if the reopen event cannot be saved.
-        await supabase
-          .from('tasks')
-          .update({
-            status: 'completed',
-            completed_at: task.completed_at,
+          .insert({
+            task_id: task.id,
+            event_type: 'completed',
+            details,
           })
-          .eq('id', task.id)
+          .select('id')
+          .single()
 
-        setBusyTaskId('')
-        showToast('error', `Could not save reopen history: ${activityError.message}`)
-        return
+        if (activityError) {
+          throw new Error(`Could not save completion history: ${activityError.message}`)
+        }
+
+        activityEntryId = activityEntry.id
       }
+
+      const { error: updateError } = await supabase
+        .from('tasks')
+        .update({
+          status: nextStatus,
+          completed_at: isReopening ? null : new Date().toISOString(),
+        })
+        .eq('id', task.id)
+
+      if (updateError) {
+        if (activityEntryId) {
+          await supabase
+            .from('task_activity_entries')
+            .delete()
+            .eq('id', activityEntryId)
+          activityEntryId = null
+        }
+
+        throw new Error(`Could not update task: ${updateError.message}`)
+      }
+
+      if (isReopening) {
+        const { error: activityError } = await supabase
+          .from('task_activity_entries')
+          .insert({
+            task_id: task.id,
+            event_type: 'reopened',
+            details,
+          })
+
+        if (activityError) {
+          await supabase
+            .from('tasks')
+            .update({
+              status: 'completed',
+              completed_at: task.completed_at,
+            })
+            .eq('id', task.id)
+
+          throw new Error(`Could not save reopen history: ${activityError.message}`)
+        }
+      }
+
+      succeeded = true
+      setStatusTarget(null)
+      showToast('success', isReopening ? 'Task reopened.' : 'Task completed.')
+    } catch (error) {
+      console.error('Task status change failed:', error)
+      showToast(
+        'error',
+        error?.message || 'Something went wrong while updating this task.'
+      )
+    } finally {
+      setBusyTaskId('')
     }
 
-    setBusyTaskId('')
-    setStatusTarget(null)
-    showToast('success', isReopening ? 'Task reopened.' : 'Task completed.')
-    await loadTasks()
+    if (succeeded) {
+      await loadTasks()
+    }
   }
 
   function deleteTask(task) {
