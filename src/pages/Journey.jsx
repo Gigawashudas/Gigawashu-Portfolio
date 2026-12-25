@@ -91,12 +91,13 @@ function getTaskStats(tasks) {
 
 function RoadmapTask({
   task,
+  taskKey,
   depth = 0,
   expandedTasks,
   toggleExpanded,
 }) {
   const hasChildren = task.children.length > 0
-  const expanded = Boolean(expandedTasks[task.id])
+  const expanded = Boolean(expandedTasks[taskKey])
   const stats = getTaskStats([task])
   const completed = task.status === 'completed'
 
@@ -159,7 +160,7 @@ function RoadmapTask({
           {hasChildren && (
             <button
               type="button"
-              onClick={() => toggleExpanded(task.id)}
+              onClick={() => toggleExpanded(taskKey)}
               aria-expanded={expanded}
               className="mt-3 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-text-secondary transition-colors hover:text-accent"
             >
@@ -172,15 +173,20 @@ function RoadmapTask({
 
       {hasChildren && expanded && (
         <div className="space-y-2 border-t border-border px-3 py-3 sm:px-4">
-          {task.children.map((child) => (
-            <RoadmapTask
-              key={child.id}
-              task={child}
-              depth={depth + 1}
-              expandedTasks={expandedTasks}
-              toggleExpanded={toggleExpanded}
-            />
-          ))}
+          {task.children.map((child, childIndex) => {
+            const childKey = `${taskKey}.${childIndex}`
+
+            return (
+              <RoadmapTask
+                key={childKey}
+                task={child}
+                taskKey={childKey}
+                depth={depth + 1}
+                expandedTasks={expandedTasks}
+                toggleExpanded={toggleExpanded}
+              />
+            )
+          })}
         </div>
       )}
     </div>
@@ -530,11 +536,12 @@ export default function Journey() {
                                 </div>
                                 <RoadmapTask
                                   task={task}
+                                  taskKey={`${goal.id}.${taskIndex}`}
                                   expandedTasks={expandedTasks}
-                                  toggleExpanded={(taskId) =>
+                                  toggleExpanded={(taskKey) =>
                                     setExpandedTasks((current) => ({
                                       ...current,
-                                      [taskId]: !current[taskId],
+                                      [taskKey]: !current[taskKey],
                                     }))
                                   }
                                 />
