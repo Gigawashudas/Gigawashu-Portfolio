@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Circle, RefreshCw } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  RefreshCw,
+  Plus,
+  Save,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+  Pencil,
+  X,
+  History,
+} from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
@@ -19,6 +32,424 @@ const eventLabels = {
   completed: 'Task completed',
   reopened: 'Task reopened',
   status_changed: 'Task status changed',
+  summary_updated: 'Completion Summary updated',
+  deliverable_created: 'Deliverable created',
+  deliverable_updated: 'Deliverable updated',
+  deliverable_deleted: 'Deliverable deleted',
+  deliverable_reordered: 'Deliverables reordered',
+}
+
+function ContentBlockEditor({ blocks, onChange }) {
+  const updateBlock = (id, changes) => {
+    onChange(blocks.map((block) =>
+      block.id === id ? { ...block, ...changes } : block
+    ))
+  }
+
+  return (
+    <div className="space-y-3">
+      {blocks.map((block, index) => (
+        <div key={block.id ?? index} className="space-y-2 border-l-2 border-neutral-800 pl-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <select
+              value={block.type || 'paragraph'}
+              onChange={(event) => updateBlock(block.id, { type: event.target.value })}
+              className="border border-neutral-800 bg-[#090A0A] px-2 py-2 text-xs text-neutral-300"
+            >
+              <option value="heading">Heading</option>
+              <option value="paragraph">Paragraph</option>
+              <option value="code">Code</option>
+              <option value="table">Table</option>
+              <option value="image">Image URL</option>
+              <option value="file">File URL</option>
+              <option value="link">Link</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => onChange(blocks.filter((item) => item.id !== block.id))}
+              className="text-xs text-neutral-500 hover:text-red-400"
+            >
+              Remove block
+            </button>
+          </div>
+          <textarea
+            rows={block.type === 'code' || block.type === 'table' ? 5 : 3}
+            value={block.content ?? ''}
+            onChange={(event) => updateBlock(block.id, { content: event.target.value })}
+            placeholder={`${block.type || 'paragraph'} content...`}
+            className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+          />
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange([
+          ...blocks,
+          {
+            id: crypto.randomUUID(),
+            type: 'paragraph',
+            content: '',
+          },
+        ])}
+        className="text-xs text-red-400 hover:text-red-300"
+      >
+        + Add content block
+      </button>
+    </div>
+  )
+}
+
+function SummaryCard({ summary, versions, onSaved, showToast }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(summary.summary ?? '')
+  const [saving, setSaving] = useState(false)
+  const [showVersions, setShowVersions] = useState(false)
+
+  useEffect(() => {
+    setDraft(summary.summary ?? '')
+  }, [summary.summary])
+
+  async function save() {
+    if (!draft.trim() || saving) return
+    setSaving(true)
+
+    const nextVersion = (versions[0]?.version_number ?? 0) + 1
+
+    const { error: versionError } = await supabase
+      .from('task_completion_summary_versions')
+      .insert({
+        summary_id: summary.id,
+        version_number: nextVersion,
+        summary: summary.summary,
+      })
+
+    if (versionError) {
+      showToast('error', versionError.message)
+      setSaving(false)
+      return
+    }
+
+    const { error } = await supabase
+      .from('task_completion_summaries')
+      .update({
+        summary: draft.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', summary.id)
+
+    if (error) {
+      showToast('error', error.message)
+      setSaving(false)
+      return
+    }
+
+    await supabase.from('task_activity_entries').insert({
+      task_id: summary.task_id,
+      event_type: 'summary_updated',
+      details: { summary_id: summary.id, version_number: nextVersion },
+    })
+
+    showToast('success', 'Completion Summary updated.')
+    setEditing(false)
+    setSaving(false)
+    onSaved()
+  }
+
+  return (
+    <article className="border border-neutral-800 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs text-neutral-500">
+            Completion · {summary.completion_date || 'Date not recorded'}
+          </p>
+          <p className="mt-1 text-[10px] text-neutral-600">
+            Last updated: {formatDate(summary.updated_at)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing((value) => !value)}
+          className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-white"
+        >
+          {editing ? <X size={14} /> : <Pencil size={14} />}
+          {editing ? 'Cancel' : 'Edit'}
+        </button>
+      </div>
+
+      {editing ? (
+        <div className="mt-4 space-y-3">
+          <textarea
+            rows={5}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+          />
+          <button
+            type="button"
+            disabled={saving || !draft.trim()}
+            onClick={save}
+            className="inline-flex items-center gap-2 bg-red-600 px-4 py-2 text-xs text-white disabled:opacity-40"
+          >
+            <Save size={14} /> {saving ? 'Saving...' : 'Save Summary'}
+          </button>
+        </div>
+      ) : (
+        <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-neutral-300">
+          {summary.summary}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setShowVersions((value) => !value)}
+        className="mt-4 inline-flex items-center gap-2 text-xs text-neutral-500 hover:text-white"
+      >
+        <History size={14} /> {showVersions ? 'Hide' : 'View'} version history ({versions.length})
+      </button>
+
+      {showVersions && (
+        <div className="mt-3 space-y-3 border-t border-neutral-800 pt-3">
+          {versions.length === 0 ? (
+            <p className="text-xs text-neutral-600">No previous versions.</p>
+          ) : versions.map((version) => (
+            <div key={version.id} className="border-l border-neutral-700 pl-3">
+              <p className="text-xs text-neutral-500">
+                Version {version.version_number} · {formatDate(version.changed_at)}
+              </p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-400">
+                {version.summary}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function DeliverableCard({
+  deliverable,
+  versions,
+  index,
+  total,
+  onSaved,
+  onDelete,
+  onMove,
+  showToast,
+}) {
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(deliverable.title ?? '')
+  const [description, setDescription] = useState(deliverable.description ?? '')
+  const [blocks, setBlocks] = useState(deliverable.content ?? [])
+  const [saving, setSaving] = useState(false)
+  const [showVersions, setShowVersions] = useState(false)
+
+  useEffect(() => {
+    setTitle(deliverable.title ?? '')
+    setDescription(deliverable.description ?? '')
+    setBlocks(deliverable.content ?? [])
+  }, [deliverable])
+
+  async function save() {
+    if (!title.trim() || saving) return
+    setSaving(true)
+
+    const nextVersion = (versions[0]?.version_number ?? 0) + 1
+    const cleanBlocks = blocks.map((block) => ({
+      ...block,
+      id: block.id || crypto.randomUUID(),
+      type: block.type || 'paragraph',
+      content: block.content ?? '',
+    }))
+
+    const { error: versionError } = await supabase
+      .from('task_deliverable_versions')
+      .insert({
+        deliverable_id: deliverable.id,
+        version_number: nextVersion,
+        title: deliverable.title,
+        description: deliverable.description,
+        content: deliverable.content,
+      })
+
+    if (versionError) {
+      showToast('error', versionError.message)
+      setSaving(false)
+      return
+    }
+
+    const { error } = await supabase
+      .from('task_deliverables')
+      .update({
+        title: title.trim(),
+        description: description.trim(),
+        content: cleanBlocks,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', deliverable.id)
+
+    if (error) {
+      showToast('error', error.message)
+      setSaving(false)
+      return
+    }
+
+    await supabase.from('task_activity_entries').insert({
+      task_id: deliverable.task_id,
+      event_type: 'deliverable_updated',
+      details: {
+        deliverable_id: deliverable.id,
+        title: title.trim(),
+        version_number: nextVersion,
+      },
+    })
+
+    showToast('success', 'Deliverable updated.')
+    setEditing(false)
+    setSaving(false)
+    onSaved()
+  }
+
+  return (
+    <article className="border border-neutral-800 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="flex flex-col gap-1 pt-1">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => onMove(index, -1)}
+              aria-label="Move up"
+              className="text-neutral-500 hover:text-white disabled:opacity-20"
+            >
+              <ChevronUp size={15} />
+            </button>
+            <button
+              type="button"
+              disabled={index === total - 1}
+              onClick={() => onMove(index, 1)}
+              aria-label="Move down"
+              className="text-neutral-500 hover:text-white disabled:opacity-20"
+            >
+              <ChevronDown size={15} />
+            </button>
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-medium text-neutral-200">{deliverable.title}</h3>
+            <p className="mt-1 text-[10px] text-neutral-600">
+              Updated {formatDate(deliverable.updated_at)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setEditing((value) => !value)}
+            className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-white"
+          >
+            {editing ? <X size={14} /> : <Pencil size={14} />}
+            {editing ? 'Cancel' : 'Edit'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(deliverable)}
+            className="inline-flex items-center gap-1 text-xs text-red-400 hover:text-red-300"
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        </div>
+      </div>
+
+      {editing ? (
+        <div className="mt-4 space-y-3">
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Deliverable title"
+            className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+          />
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Optional description"
+            className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+          />
+          <ContentBlockEditor blocks={blocks} onChange={setBlocks} />
+          <button
+            type="button"
+            disabled={saving || !title.trim()}
+            onClick={save}
+            className="inline-flex items-center gap-2 bg-red-600 px-4 py-2 text-xs text-white disabled:opacity-40"
+          >
+            <Save size={14} /> {saving ? 'Saving...' : 'Save Deliverable'}
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {deliverable.description && (
+            <p className="whitespace-pre-wrap text-sm text-neutral-400">
+              {deliverable.description}
+            </p>
+          )}
+          {(deliverable.content ?? []).map((block, blockIndex) => (
+            <div key={block.id ?? blockIndex}>
+              {block.type === 'heading' ? (
+                <h4 className="text-base font-semibold text-neutral-200">{block.content}</h4>
+              ) : block.type === 'code' ? (
+                <pre className="overflow-x-auto border border-neutral-800 bg-[#090A0A] p-3 text-xs text-neutral-300">
+                  <code>{block.content}</code>
+                </pre>
+              ) : block.type === 'image' ? (
+                <div>
+                  {block.content && (
+                    <a href={block.content} target="_blank" rel="noreferrer" className="text-xs text-red-400 underline">
+                      Open image
+                    </a>
+                  )}
+                </div>
+              ) : block.type === 'file' || block.type === 'link' ? (
+                <a href={block.content} target="_blank" rel="noreferrer" className="break-all text-sm text-red-400 underline">
+                  {block.content}
+                </a>
+              ) : (
+                <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-300">
+                  {block.content}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setShowVersions((value) => !value)}
+        className="mt-4 inline-flex items-center gap-2 text-xs text-neutral-500 hover:text-white"
+      >
+        <History size={14} /> {showVersions ? 'Hide' : 'View'} version history ({versions.length})
+      </button>
+
+      {showVersions && (
+        <div className="mt-3 space-y-3 border-t border-neutral-800 pt-3">
+          {versions.length === 0 ? (
+            <p className="text-xs text-neutral-600">No previous versions.</p>
+          ) : versions.map((version) => (
+            <div key={version.id} className="border-l border-neutral-700 pl-3">
+              <p className="text-xs text-neutral-500">
+                Version {version.version_number} · {formatDate(version.changed_at)}
+              </p>
+              <p className="mt-1 text-sm text-neutral-300">{version.title}</p>
+              {version.description && (
+                <p className="mt-1 text-xs text-neutral-500">{version.description}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </article>
+  )
 }
 
 export default function AdminTaskDetails() {
@@ -28,6 +459,10 @@ export default function AdminTaskDetails() {
   const [goal, setGoal] = useState(null)
   const [activity, setActivity] = useState([])
   const [children, setChildren] = useState([])
+  const [summaries, setSummaries] = useState([])
+  const [summaryVersions, setSummaryVersions] = useState({})
+  const [deliverables, setDeliverables] = useState([])
+  const [deliverableVersions, setDeliverableVersions] = useState({})
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -37,6 +472,8 @@ export default function AdminTaskDetails() {
       { data: taskData, error: taskError },
       { data: activityData, error: activityError },
       { data: goalData, error: goalError },
+      { data: summaryData, error: summaryError },
+      { data: deliverableData, error: deliverableError },
     ] = await Promise.all([
       supabase.from('tasks').select('*').eq('id', taskId).maybeSingle(),
       supabase
@@ -46,12 +483,17 @@ export default function AdminTaskDetails() {
         .order('occurred_at', { ascending: false }),
       goalId
         ? supabase.from('goals').select('id, title').eq('id', goalId).maybeSingle()
-        : supabase
-            .from('task_goals')
-            .select('goal_id')
-            .eq('task_id', taskId)
-            .limit(1)
-            .maybeSingle(),
+        : supabase.from('task_goals').select('goal_id').eq('task_id', taskId).limit(1).maybeSingle(),
+      supabase
+        .from('task_completion_summaries')
+        .select('*')
+        .eq('task_id', taskId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('task_deliverables')
+        .select('*')
+        .eq('task_id', taskId)
+        .order('sort_order', { ascending: true }),
     ])
 
     if (taskError) showToast('error', taskError.message)
@@ -59,6 +501,12 @@ export default function AdminTaskDetails() {
 
     if (activityError) showToast('error', activityError.message)
     else setActivity(activityData ?? [])
+
+    if (summaryError) showToast('error', summaryError.message)
+    else setSummaries(summaryData ?? [])
+
+    if (deliverableError) showToast('error', deliverableError.message)
+    else setDeliverables(deliverableData ?? [])
 
     if (goalError) showToast('error', goalError.message)
     else if (goalId) setGoal(goalData)
@@ -68,7 +516,6 @@ export default function AdminTaskDetails() {
         .select('id, title')
         .eq('id', goalData.goal_id)
         .maybeSingle()
-
       if (linkedGoalError) showToast('error', linkedGoalError.message)
       setGoal(linkedGoal)
     } else {
@@ -86,12 +533,135 @@ export default function AdminTaskDetails() {
       else setChildren(childData ?? [])
     }
 
+    const summaryVersionMap = {}
+    for (const summary of summaryData ?? []) {
+      const { data, error } = await supabase
+        .from('task_completion_summary_versions')
+        .select('*')
+        .eq('summary_id', summary.id)
+        .order('version_number', { ascending: false })
+      if (error) showToast('error', error.message)
+      summaryVersionMap[summary.id] = data ?? []
+    }
+    setSummaryVersions(summaryVersionMap)
+
+    const deliverableVersionMap = {}
+    for (const item of deliverableData ?? []) {
+      const { data, error } = await supabase
+        .from('task_deliverable_versions')
+        .select('*')
+        .eq('deliverable_id', item.id)
+        .order('version_number', { ascending: false })
+      if (error) showToast('error', error.message)
+      deliverableVersionMap[item.id] = data ?? []
+    }
+    setDeliverableVersions(deliverableVersionMap)
+
     setLoading(false)
   }, [goalId, taskId, showToast])
 
   useEffect(() => {
     load()
   }, [load])
+
+  async function addDeliverable() {
+    const { data, error } = await supabase
+      .from('task_deliverables')
+      .insert({
+        task_id: taskId,
+        title: 'New Deliverable',
+        description: '',
+        content: [{
+          id: crypto.randomUUID(),
+          type: 'paragraph',
+          content: '',
+        }],
+        sort_order: deliverables.length,
+      })
+      .select('id')
+      .single()
+
+    if (error) {
+      showToast('error', error.message)
+      return
+    }
+
+    await supabase.from('task_deliverable_versions').insert({
+      deliverable_id: data.id,
+      version_number: 1,
+      title: 'New Deliverable',
+      description: '',
+      content: [{
+        id: crypto.randomUUID(),
+        type: 'paragraph',
+        content: '',
+      }],
+    })
+
+    await supabase.from('task_activity_entries').insert({
+      task_id: taskId,
+      event_type: 'deliverable_created',
+      details: { deliverable_id: data.id },
+    })
+
+    showToast('success', 'Deliverable added.')
+    load()
+  }
+
+  async function deleteDeliverable(item) {
+    if (!window.confirm(`Delete "${item.title}"? Its version history will also be deleted.`)) return
+
+    const { error } = await supabase
+      .from('task_deliverables')
+      .delete()
+      .eq('id', item.id)
+
+    if (error) {
+      showToast('error', error.message)
+      return
+    }
+
+    await supabase.from('task_activity_entries').insert({
+      task_id: taskId,
+      event_type: 'deliverable_deleted',
+      details: { deliverable_id: item.id, title: item.title },
+    })
+
+    showToast('success', 'Deliverable deleted.')
+    load()
+  }
+
+  async function moveDeliverable(index, direction) {
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= deliverables.length) return
+
+    const first = deliverables[index]
+    const second = deliverables[targetIndex]
+
+    const { error: firstError } = await supabase
+      .from('task_deliverables')
+      .update({ sort_order: second.sort_order })
+      .eq('id', first.id)
+
+    const { error: secondError } = await supabase
+      .from('task_deliverables')
+      .update({ sort_order: first.sort_order })
+      .eq('id', second.id)
+
+    if (firstError || secondError) {
+      showToast('error', firstError?.message || secondError?.message)
+      load()
+      return
+    }
+
+    await supabase.from('task_activity_entries').insert({
+      task_id: taskId,
+      event_type: 'deliverable_reordered',
+      details: { deliverable_id: first.id },
+    })
+
+    load()
+  }
 
   if (loading) {
     return (
@@ -133,7 +703,9 @@ export default function AdminTaskDetails() {
           )}
           <span className="capitalize text-neutral-300">{task.status}</span>
           {children.length > 0 && (
-            <span className="ml-2 text-neutral-500">Parent task · {children.length} direct subtasks</span>
+            <span className="ml-2 text-neutral-500">
+              Parent task · {children.length} direct subtasks
+            </span>
           )}
         </div>
       </header>
@@ -162,6 +734,60 @@ export default function AdminTaskDetails() {
             <p className="mt-2 text-2xl font-semibold text-neutral-200">{reopenCount}</p>
           </div>
         </div>
+      </section>
+
+      <section className="space-y-4 border border-neutral-800 bg-[#111313] p-6">
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-200">Completion Summaries</h2>
+          <p className="mt-1 text-xs text-neutral-600">
+            Each completion has its own editable summary and version history.
+          </p>
+        </div>
+        {summaries.length === 0 ? (
+          <p className="text-sm text-neutral-600">No Completion Summary records.</p>
+        ) : summaries.map((summary) => (
+          <SummaryCard
+            key={summary.id}
+            summary={summary}
+            versions={summaryVersions[summary.id] ?? []}
+            onSaved={load}
+            showToast={showToast}
+          />
+        ))}
+      </section>
+
+      <section className="space-y-4 border border-neutral-800 bg-[#111313] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-200">Task Deliverables</h2>
+            <p className="mt-1 text-xs text-neutral-600">
+              Manage outputs independently. Content changes are versioned.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={addDeliverable}
+            className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 hover:text-white"
+          >
+            <Plus size={14} /> Add Deliverable
+          </button>
+        </div>
+
+        {deliverables.length === 0 ? (
+          <p className="text-sm text-neutral-600">No Deliverables added yet.</p>
+        ) : deliverables.map((item, index) => (
+          <DeliverableCard
+            key={item.id}
+            deliverable={item}
+            versions={deliverableVersions[item.id] ?? []}
+            index={index}
+            total={deliverables.length}
+            onSaved={load}
+            onDelete={deleteDeliverable}
+            onMove={moveDeliverable}
+            showToast={showToast}
+          />
+        ))}
       </section>
 
       {children.length > 0 && (
@@ -196,10 +822,7 @@ export default function AdminTaskDetails() {
                   <p className="text-sm text-neutral-300">
                     {eventLabels[entry.event_type] ?? entry.event_type}
                   </p>
-
-                  <p className="mt-1 text-xs text-neutral-600">
-                    {formatDate(entry.occurred_at)}
-                  </p>
+                  <p className="mt-1 text-xs text-neutral-600">{formatDate(entry.occurred_at)}</p>
 
                   {entry.event_type === 'completed' && entry.details && (
                     <div className="mt-3 space-y-3 border-l border-red-900/60 pl-4">
@@ -213,18 +836,16 @@ export default function AdminTaskDetails() {
                           </p>
                         </div>
                       )}
-
                       {entry.details.deliverables && (
                         <div>
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                            Deliverables
+                            Legacy Deliverables
                           </p>
                           <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-neutral-400">
                             {entry.details.deliverables}
                           </p>
                         </div>
                       )}
-
                       {entry.details.evidence && (
                         <div>
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
@@ -247,7 +868,6 @@ export default function AdminTaskDetails() {
                           </p>
                         </div>
                       )}
-
                       {entry.details.completion_date && (
                         <p className="text-xs text-neutral-500">
                           Completion date: {entry.details.completion_date}
@@ -260,6 +880,10 @@ export default function AdminTaskDetails() {
                     <p className="mt-2 text-xs text-neutral-500">
                       Previous completion records have been preserved.
                     </p>
+                  )}
+
+                  {entry.details?.title && (
+                    <p className="mt-1 text-xs text-neutral-500">{entry.details.title}</p>
                   )}
                 </div>
               </li>
