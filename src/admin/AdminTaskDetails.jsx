@@ -173,13 +173,75 @@ export default function AdminTaskDetails() {
             {activity.map((entry) => (
               <li key={entry.id} className="flex gap-3">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-500" />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm text-neutral-300">
                     {eventLabels[entry.event_type] ?? entry.event_type}
                   </p>
+
                   <p className="mt-1 text-xs text-neutral-600">
                     {formatDate(entry.occurred_at)}
                   </p>
+
+                  {entry.event_type === 'completed' && entry.details && (
+                    <div className="mt-3 space-y-3 border-l border-red-900/60 pl-4">
+                      {entry.details.outcome_summary && (
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                            Completion Summary
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-neutral-300">
+                            {entry.details.outcome_summary}
+                          </p>
+                        </div>
+                      )}
+
+                      {entry.details.deliverables && (
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                            Deliverables
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-neutral-400">
+                            {entry.details.deliverables}
+                          </p>
+                        </div>
+                      )}
+
+                      {entry.details.evidence && (
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                            Evidence / Links
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-400">
+                            {entry.details.evidence.split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
+                              /^https?:\/\//.test(part) ? (
+                                <a
+                                  key={index}
+                                  href={part}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-red-400 underline hover:text-red-300"
+                                >
+                                  {part}
+                                </a>
+                              ) : part
+                            )}
+                          </p>
+                        </div>
+                      )}
+
+                      {entry.details.completion_date && (
+                        <p className="text-xs text-neutral-500">
+                          Completion date: {entry.details.completion_date}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {entry.event_type === 'reopened' && (
+                    <p className="mt-2 text-xs text-neutral-500">
+                      Previous completion records have been preserved.
+                    </p>
+                  )}
                 </div>
               </li>
             ))}

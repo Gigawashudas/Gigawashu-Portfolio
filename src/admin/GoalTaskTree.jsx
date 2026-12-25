@@ -148,6 +148,7 @@ function TaskBranch({
   onToggle,
   busyTaskId,
   activityEntries = [],
+  activityByTask = {},
 }) {
   const [expanded, setExpanded] = useState(false)
   const navigate = useNavigate()
@@ -186,14 +187,17 @@ function TaskBranch({
                 type="button"
                 onClick={() => onToggle(task)}
                 disabled={busyTaskId === task.id}
-                title={completed ? 'Reopen task' : 'Complete task'}
-                className={`mt-0.5 shrink-0 ${
+                className={`mt-0.5 shrink-0 border px-3 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                   completed
-                    ? 'text-red-400 hover:text-red-300'
-                    : 'text-neutral-500 hover:text-red-400'
+                    ? 'border-red-900/60 text-red-400 hover:bg-red-950/30'
+                    : 'border-neutral-700 text-neutral-300 hover:border-red-700 hover:text-red-400'
                 }`}
               >
-                {completed ? <Check size={17} /> : <Circle size={17} />}
+                {busyTaskId === task.id
+                  ? 'Updating...'
+                  : completed
+                    ? 'Reopen'
+                    : 'Mark as Complete'}
               </button>
             )}
 
@@ -298,7 +302,8 @@ function TaskBranch({
               onDelete={onDelete}
               onToggle={onToggle}
               busyTaskId={busyTaskId}
-              activityEntries={activityEntries}
+              activityEntries={activityByTask[child.id] ?? []}
+              activityByTask={activityByTask}
             />
           ))}
         </div>
@@ -318,6 +323,12 @@ export default function GoalTaskTree({ goalId, archived = false }) {
   const [parentTask, setParentTask] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [statusTarget, setStatusTarget] = useState(null)
+  const [completionOutcome, setCompletionOutcome] = useState({
+    summary: '',
+    deliverables: '',
+    evidence: '',
+    completionDate: new Date().toLocaleDateString('en-CA'),
+  })
   const [activityByTask, setActivityByTask] = useState({})
 
   const loadTasks = useCallback(async () => {
@@ -496,32 +507,116 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
   function toggleTask(task) {
     if (archived || tasks.some((item) => item.parent_task_id === task.id)) return
+
+    if (task.status !== 'completed') {
+      setCompletionOutcome({
+        summary: '',
+        deliverables: '',
+        evidence: '',
+        completionDate: new Date().toLocaleDateString('en-CA'),
+      })
+    }
+
     setStatusTarget(task)
   }
 
   async function confirmTaskStatusChange() {
-    if (!statusTarget || archived) return
+    if (!statusTarget || archived || busyTaskId) return
 
     const task = statusTarget
-    const nextStatus = task.status === 'completed' ? 'pending' : 'completed'
+    const isReopening = task.status === 'completed'
+    const nextStatus = isReopening ? 'pending' : 'completed'
+
+    if (!isReopening && !completionOutcome.summary.trim()) {
+      showToast('error', 'Please enter a completion summary.')
+      return
+    }
+
     setBusyTaskId(task.id)
+
+    const details = isReopening
+      ? { previous_completed_at: task.completed_at }
+      : {
+          outcome_summary: completionOutcome.summary.trim(),
+          deliverables: completionOutcome.deliverables.trim(),
+          evidence: completionOutcome.evidence.trim(),
+          completion_date: completionOutcome.completionDate,
+        }
+
+    // Save a new permanent completion outcome entry first.
+    let activityEntryId = null
+
+    if (!isReopening) {
+      const { data: activityEntry, error: activityError } = await supabase
+        .from('task_activity_entries')
+        .insert({
+          task_id: task.id,
+          event_type: 'completed',
+          details,
+        })
+        .select('id')
+        .single()
+
+      if (activityError) {
+        setBusyTaskId('')
+        showToast('error', `Could not save completion history: ${activityError.message}`)
+        return
+      }
+
+      activityEntryId = activityEntry.id
+    }
 
     const { error: updateError } = await supabase
       .from('tasks')
       .update({
         status: nextStatus,
-        completed_at: nextStatus === 'completed' ? new Date().toISOString() : null,
+        completed_at: isReopening ? null : new Date().toISOString(),
       })
       .eq('id', task.id)
 
-    setBusyTaskId('')
     if (updateError) {
+      // Remove the new completion event if the task update fails.
+      if (activityEntryId) {
+        await supabase
+          .from('task_activity_entries')
+          .delete()
+          .eq('id', activityEntryId)
+      }
+
+      setBusyTaskId('')
       showToast('error', updateError.message)
       return
     }
 
+    // Reopening adds a separate event without deleting previous outcomes.
+    if (isReopening) {
+      const { error: activityError } = await supabase
+        .from('task_activity_entries')
+        .insert({
+          task_id: task.id,
+          event_type: 'reopened',
+          details,
+        })
+
+      if (activityError) {
+        // Restore completed status if the reopen event cannot be saved.
+        await supabase
+          .from('tasks')
+          .update({
+            status: 'completed',
+            completed_at: task.completed_at,
+          })
+          .eq('id', task.id)
+
+        setBusyTaskId('')
+        showToast('error', `Could not save reopen history: ${activityError.message}`)
+        return
+      }
+    }
+
+    setBusyTaskId('')
     setStatusTarget(null)
-    showToast('success', nextStatus === 'completed' ? 'Task completed.' : 'Task reopened.')
+    showToast('success', isReopening ? 'Task reopened.' : 'Task completed.')
     await loadTasks()
   }
 
@@ -636,6 +731,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 onToggle={toggleTask}
                 busyTaskId={busyTaskId}
                 activityEntries={activityByTask[task.id] ?? []}
+                activityByTask={activityByTask}
               />
             ))}
           </div>
@@ -664,7 +760,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       )}
       {statusTarget && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
           role="presentation"
           onClick={(event) => {
             if (event.target === event.currentTarget && !busyTaskId) setStatusTarget(null)
@@ -674,19 +770,95 @@ export default function GoalTaskTree({ goalId, archived = false }) {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="task-status-title"
-            className="w-full max-w-md border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
+            className="my-6 w-full max-w-lg border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-950/40 text-red-400">
-              {statusTarget.status === 'completed' ? <RefreshCw size={20} /> : <Check size={20} />}
+              {statusTarget.status === 'completed'
+                ? <RefreshCw size={20} />
+                : <Check size={20} />}
             </div>
+
             <h3 id="task-status-title" className="mt-5 text-lg font-semibold text-white">
-              {statusTarget.status === 'completed' ? 'Reopen this task?' : 'Complete this task?'}
+              {statusTarget.status === 'completed'
+                ? 'Reopen this task?'
+                : 'Record completion outcome'}
             </h3>
+
             <p className="mt-2 text-sm leading-6 text-neutral-400">
               {statusTarget.status === 'completed'
-                ? `Reopen "${statusTarget.title}"? Its previous completion history will be preserved.`
-                : `Mark "${statusTarget.title}" as completed? This completion will be added to its permanent activity history.`}
+                ? `Reopen "${statusTarget.title}"? Its previous completion outcomes will remain in the permanent history.`
+                : `Describe the outcome of completing "${statusTarget.title}". This record will be preserved permanently.`}
             </p>
+
+            {statusTarget.status !== 'completed' && (
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Completion Summary <span className="text-red-400">*</span>
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={completionOutcome.summary}
+                    onChange={(event) => setCompletionOutcome((current) => ({
+                      ...current,
+                      summary: event.target.value,
+                    }))}
+                    placeholder="What was accomplished?"
+                    className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Deliverables <span className="text-neutral-600">(optional)</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={completionOutcome.deliverables}
+                    onChange={(event) => setCompletionOutcome((current) => ({
+                      ...current,
+                      deliverables: event.target.value,
+                    }))}
+                    placeholder="What was produced or delivered?"
+                    className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Evidence / Links <span className="text-neutral-600">(optional)</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={completionOutcome.evidence}
+                    onChange={(event) => setCompletionOutcome((current) => ({
+                      ...current,
+                      evidence: event.target.value,
+                    }))}
+                    placeholder="Add URLs, repository links, documents, or evidence."
+                    className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Completion Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={completionOutcome.completionDate}
+                    onChange={(event) => setCompletionOutcome((current) => ({
+                      ...current,
+                      completionDate: event.target.value,
+                    }))}
+                    className="mt-2 w-full border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -696,13 +868,21 @@ export default function GoalTaskTree({ goalId, archived = false }) {
               >
                 Cancel
               </button>
+
               <button
                 type="button"
-                disabled={Boolean(busyTaskId)}
+                disabled={
+                  Boolean(busyTaskId) ||
+                  (statusTarget.status !== 'completed' && !completionOutcome.summary.trim())
+                }
                 onClick={confirmTaskStatusChange}
-                className="flex items-center gap-2 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+                className="flex items-center gap-2 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busyTaskId === statusTarget.id ? 'Updating...' : statusTarget.status === 'completed' ? 'Reopen Task' : 'Complete Task'}
+                {busyTaskId === statusTarget.id
+                  ? 'Updating...'
+                  : statusTarget.status === 'completed'
+                    ? 'Confirm Reopen'
+                    : 'Confirm Completion'}
               </button>
             </div>
           </div>
