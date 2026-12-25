@@ -209,6 +209,18 @@ function DeliverablePreview({ deliverable }) {
   )
 }
 
+function getTaskAndDescendantIds(task) {
+  const ids = new Set()
+
+  function visit(node) {
+    ids.add(node.id)
+    ;(node.children ?? []).forEach(visit)
+  }
+
+  visit(task)
+  return ids
+}
+
 export default function AdminProjectDetails() {
   const { projectId } = useParams()
   const { showToast } = useToast()
@@ -779,6 +791,10 @@ export default function AdminProjectDetails() {
                   const usedIds = projectDeliverableLinks.map(
                     (item) => item.deliverable_id,
                   )
+                  const sectionTaskIds = getTaskAndDescendantIds(section)
+                  const sectionDeliverables = availableDeliverables.filter(
+                    (item) => sectionTaskIds.has(item.task_id),
+                  )
 
                   return (
                     <div key={section.id} className="border-t border-neutral-800 pt-4">
@@ -809,7 +825,7 @@ export default function AdminProjectDetails() {
                           className="min-w-0 flex-1 border border-neutral-700 bg-[#0b0d0d] px-3 py-2.5 text-xs text-neutral-200"
                         >
                           <option value="">Select an available Deliverable</option>
-                          {availableDeliverables.map((item) => {
+                          {sectionDeliverables.map((item) => {
                             const alreadyUsed = usedIds.includes(item.id)
                             return (
                               <option
