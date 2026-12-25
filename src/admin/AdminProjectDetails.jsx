@@ -135,6 +135,80 @@ function InfoItem({ label, children }) {
   )
 }
 
+
+function DeliverablePreview({ deliverable }) {
+  if (!deliverable) return null
+
+  const blocks = Array.isArray(deliverable.content)
+    ? deliverable.content
+    : []
+
+  return (
+    <article className="mt-3 border border-neutral-800 bg-[#0b0d0d] p-4">
+      <h4 className="text-sm font-semibold text-neutral-200">
+        {deliverable.title}
+      </h4>
+
+      {deliverable.description && (
+        <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-neutral-400">
+          {deliverable.description}
+        </p>
+      )}
+
+      <div className="mt-3 space-y-3">
+        {blocks.map((block, index) => (
+          <div key={block.id ?? index}>
+            {block.type === 'heading' && (
+              <h5 className="text-sm font-semibold text-neutral-200">
+                {block.content}
+              </h5>
+            )}
+
+            {block.type === 'paragraph' && (
+              <p className="whitespace-pre-wrap text-xs leading-6 text-neutral-400">
+                {block.content}
+              </p>
+            )}
+
+            {block.type === 'code' && (
+              <pre className="overflow-x-auto border border-neutral-800 bg-black p-3 text-xs text-emerald-300">
+                <code>{block.content}</code>
+              </pre>
+            )}
+
+            {block.type === 'table' && (
+              <pre className="overflow-x-auto whitespace-pre-wrap text-xs text-neutral-400">
+                {block.content}
+              </pre>
+            )}
+
+            {block.type === 'image' && block.content && (
+              <a href={block.content} target="_blank" rel="noreferrer">
+                <img
+                  src={block.content}
+                  alt={deliverable.title}
+                  className="max-h-64 max-w-full object-contain"
+                />
+              </a>
+            )}
+
+            {(block.type === 'file' || block.type === 'link') && block.content && (
+              <a
+                href={block.content}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all text-xs text-emerald-400 hover:text-emerald-300"
+              >
+                {block.content}
+              </a>
+            )}
+          </div>
+        ))}
+      </div>
+    </article>
+  )
+}
+
 export default function AdminProjectDetails() {
   const { projectId } = useParams()
   const { showToast } = useToast()
@@ -146,6 +220,11 @@ export default function AdminProjectDetails() {
   const [editingDescription, setEditingDescription] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState('')
   const [savingDescription, setSavingDescription] = useState(false)
+  const [availableDeliverables, setAvailableDeliverables] = useState([])
+  const [projectDeliverableLinks, setProjectDeliverableLinks] = useState([])
+  const [descriptionDeliverableId, setDescriptionDeliverableId] = useState('')
+  const [sectionDeliverableIds, setSectionDeliverableIds] = useState({})
+  const [savingDeliverableLink, setSavingDeliverableLink] = useState(false)
 
   const loadProject = useCallback(async () => {
     setLoading(true)
@@ -232,8 +311,172 @@ export default function AdminProjectDetails() {
     )
 
     setTaskTree(tree)
+
+    const taskIds = []
+    function collectTaskIds(items) {
+      for (const item of items) {
+        taskIds.push(item.id)
+        collectTaskIds(item.children ?? [])
+      }
+    }
+    collectTaskIds(tree)
+
+    if (taskIds.length) {
+      const { data: deliverableData, error: deliverableError } = await supabase
+        .from('task_deliverables')
+        .select('id, task_id, title, description, content, sort_order, created_at')
+        .in('task_id', taskIds)
+        .order('sort_order', { ascending: true })
+
+      if (deliverableError) {
+        showToast('error', deliverableError.message)
+      } else {
+        setAvailableDeliverables(deliverableData ?? [])
+      }
+    } else {
+      setAvailableDeliverables([])
+    }
+
+    const { data: linkData, error: linkError } = await supabase
+      .from('project_deliverable_links')
+      .select(`
+        id,
+        project_id,
+        deliverable_id,
+        section_task_id,
+        section_title,
+        is_project_description,
+        sort_order,
+        deliverable:task_deliverables (
+          id,
+          task_id,
+          title,
+          description,
+          content,
+          sort_order
+        )
+      `)
+      .eq('project_id', projectId)
+      .order('sort_order', { ascending: true })
+
+    if (linkError) {
+      showToast('error', linkError.message)
+    } else {
+      setProjectDeliverableLinks(linkData ?? [])
+      const descriptionLink = (linkData ?? []).find(
+        (item) => item.is_project_description,
+      )
+      setDescriptionDeliverableId(descriptionLink?.deliverable_id ?? '')
+    }
+
     setLoading(false)
   }, [projectId, showToast])
+
+  const linkedDeliverableIds = projectDeliverableLinks.map(
+    (item) => item.deliverable_id,
+  )
+
+  const unlinkedDeliverables = availableDeliverables.filter(
+    (item) => !linkedDeliverableIds.includes(item.id),
+  )
+
+  async function linkProjectDescription() {
+    if (!descriptionDeliverableId) {
+      showToast('error', 'Select a Deliverable first.')
+      return
+    }
+
+    setSavingDeliverableLink(true)
+
+    const existing = projectDeliverableLinks.find(
+      (item) => item.is_project_description,
+    )
+
+    const payload = {
+      project_id: projectId,
+      deliverable_id: descriptionDeliverableId,
+      section_task_id: null,
+      section_title: 'Project Description',
+      is_project_description: true,
+      sort_order: 0,
+    }
+
+    const result = existing
+      ? await supabase
+          .from('project_deliverable_links')
+          .update(payload)
+          .eq('id', existing.id)
+      : await supabase
+          .from('project_deliverable_links')
+          .insert(payload)
+
+    if (result.error) {
+      showToast('error', result.error.message)
+    } else {
+      showToast('success', 'Project Description Deliverable linked.')
+      await loadProject()
+    }
+
+    setSavingDeliverableLink(false)
+  }
+
+  async function addSectionDeliverable(section) {
+    const deliverableId = sectionDeliverableIds[section.id]
+
+    if (!deliverableId) {
+      showToast('error', 'Select a Deliverable first.')
+      return
+    }
+
+    setSavingDeliverableLink(true)
+
+    const { error } = await supabase
+      .from('project_deliverable_links')
+      .insert({
+        project_id: projectId,
+        deliverable_id: deliverableId,
+        section_task_id: section.id,
+        section_title: section.title,
+        is_project_description: false,
+        sort_order: projectDeliverableLinks.filter(
+          (item) => item.section_task_id === section.id,
+        ).length,
+      })
+
+    if (error) {
+      showToast('error', error.message)
+    } else {
+      showToast('success', 'Deliverable linked to section.')
+      setSectionDeliverableIds((current) => ({
+        ...current,
+        [section.id]: '',
+      }))
+      await loadProject()
+    }
+
+    setSavingDeliverableLink(false)
+  }
+
+  async function unlinkProjectDeliverable(link) {
+    const confirmed = window.confirm(
+      'Unlink this Deliverable from the Project? The original Deliverable and its history will remain unchanged.',
+    )
+
+    if (!confirmed) return
+
+    const { error } = await supabase
+      .from('project_deliverable_links')
+      .delete()
+      .eq('id', link.id)
+
+    if (error) {
+      showToast('error', error.message)
+      return
+    }
+
+    showToast('success', 'Deliverable unlinked. Original content preserved.')
+    await loadProject()
+  }
 
   async function saveDescription() {
     setSavingDescription(true)
@@ -413,6 +656,59 @@ export default function AdminProjectDetails() {
           </section>
 
           <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <h2 className="text-lg font-semibold text-white">
+              Project Description Deliverable
+            </h2>
+            <p className="mt-2 text-xs leading-6 text-neutral-500">
+              Link a Task Deliverable as the public Project Description. The legacy
+              description above remains available as a fallback.
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <select
+                value={descriptionDeliverableId}
+                onChange={(event) => setDescriptionDeliverableId(event.target.value)}
+                className="min-w-0 flex-1 border border-neutral-700 bg-[#0b0d0d] px-3 py-2.5 text-xs text-neutral-200"
+              >
+                <option value="">Select a Deliverable</option>
+                {availableDeliverables.map((item) => {
+                  const isCurrent = item.id === descriptionDeliverableId
+                  const usedElsewhere = linkedDeliverableIds.includes(item.id) && !isCurrent
+                  return (
+                    <option key={item.id} value={item.id} disabled={usedElsewhere}>
+                      {item.title}{usedElsewhere ? ' (already linked)' : ''}
+                    </option>
+                  )
+                })}
+              </select>
+
+              <button
+                type="button"
+                onClick={linkProjectDescription}
+                disabled={savingDeliverableLink || !descriptionDeliverableId}
+                className="border border-emerald-700 px-4 py-2 text-xs text-emerald-400 hover:bg-emerald-950/30 disabled:opacity-50"
+              >
+                {savingDeliverableLink ? 'Saving...' : 'Link Description'}
+              </button>
+            </div>
+
+            {projectDeliverableLinks
+              .filter((item) => item.is_project_description)
+              .map((item) => (
+                <div key={item.id} className="mt-4">
+                  <DeliverablePreview deliverable={item.deliverable} />
+                  <button
+                    type="button"
+                    onClick={() => unlinkProjectDeliverable(item)}
+                    className="mt-2 text-xs text-red-400 hover:text-red-300"
+                  >
+                    Unlink Description
+                  </button>
+                </div>
+              ))}
+          </section>
+
+          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-semibold text-white">Methodology & Tasks</h2>
               <span className="text-xs text-neutral-500">
@@ -461,6 +757,91 @@ export default function AdminProjectDetails() {
             ) : (
               <p className="mt-5 border border-neutral-800 p-4 text-sm text-neutral-500">
                 No main task is linked to this project yet.
+              </p>
+            )}
+          </section>
+
+          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <h2 className="text-lg font-semibold text-white">
+              Methodology Section Deliverables
+            </h2>
+            <p className="mt-2 text-xs leading-6 text-neutral-500">
+              Link one or more Task Deliverables to each Project section.
+              Unlinking never deletes the original Deliverable.
+            </p>
+
+            {projectTasks.length ? (
+              <div className="mt-5 space-y-6">
+                {projectTasks.map((section, index) => {
+                  const sectionLinks = projectDeliverableLinks.filter(
+                    (item) => item.section_task_id === section.id,
+                  )
+                  const usedIds = projectDeliverableLinks.map(
+                    (item) => item.deliverable_id,
+                  )
+
+                  return (
+                    <div key={section.id} className="border-t border-neutral-800 pt-4">
+                      <h3 className="text-sm font-semibold text-neutral-200">
+                        {String(index + 1).padStart(2, '0')}. {section.title}
+                      </h3>
+
+                      {sectionLinks.map((item) => (
+                        <div key={item.id}>
+                          <DeliverablePreview deliverable={item.deliverable} />
+                          <button
+                            type="button"
+                            onClick={() => unlinkProjectDeliverable(item)}
+                            className="mt-2 text-xs text-red-400 hover:text-red-300"
+                          >
+                            Unlink Deliverable
+                          </button>
+                        </div>
+                      ))}
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <select
+                          value={sectionDeliverableIds[section.id] ?? ''}
+                          onChange={(event) => setSectionDeliverableIds((current) => ({
+                            ...current,
+                            [section.id]: event.target.value,
+                          }))}
+                          className="min-w-0 flex-1 border border-neutral-700 bg-[#0b0d0d] px-3 py-2.5 text-xs text-neutral-200"
+                        >
+                          <option value="">Select an available Deliverable</option>
+                          {availableDeliverables.map((item) => {
+                            const alreadyUsed = usedIds.includes(item.id)
+                            return (
+                              <option
+                                key={item.id}
+                                value={item.id}
+                                disabled={alreadyUsed}
+                              >
+                                {item.title}{alreadyUsed ? ' (already linked)' : ''}
+                              </option>
+                            )
+                          })}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => addSectionDeliverable(section)}
+                          disabled={
+                            savingDeliverableLink ||
+                            !sectionDeliverableIds[section.id]
+                          }
+                          className="border border-emerald-700 px-4 py-2 text-xs text-emerald-400 hover:bg-emerald-950/30 disabled:opacity-50"
+                        >
+                          Link Deliverable
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-neutral-500">
+                Add Project methodology sections before linking Deliverables.
               </p>
             )}
           </section>

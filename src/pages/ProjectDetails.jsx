@@ -102,7 +102,86 @@ function collectActivities(tasks, activityByTask) {
   )
 }
 
-function TaskMethodologyBranch({ task, depth = 0 }) {
+
+function DeliverableContent({ deliverable }) {
+  if (!deliverable) return null
+
+  const blocks = Array.isArray(deliverable.content)
+    ? deliverable.content
+    : []
+
+  return (
+    <article className="mt-5 border border-border p-5">
+      <h3 className="text-sm font-semibold text-text-primary">
+        {deliverable.title}
+      </h3>
+
+      {deliverable.description && (
+        <p className="mt-2 whitespace-pre-wrap text-xs leading-7 text-text-secondary">
+          {deliverable.description}
+        </p>
+      )}
+
+      <div className="mt-4 space-y-4">
+        {blocks.map((block, index) => (
+          <div key={block.id ?? index}>
+            {block.type === 'heading' && (
+              <h4 className="text-base font-semibold text-text-primary">
+                {block.content}
+              </h4>
+            )}
+
+            {block.type === 'paragraph' && (
+              <p className="whitespace-pre-wrap text-sm leading-7 text-text-secondary">
+                {block.content}
+              </p>
+            )}
+
+            {block.type === 'code' && (
+              <pre className="overflow-x-auto border border-border bg-black/30 p-4 text-xs leading-6 text-text-secondary">
+                <code>{block.content}</code>
+              </pre>
+            )}
+
+            {block.type === 'table' && (
+              <pre className="overflow-x-auto whitespace-pre-wrap border border-border p-3 text-xs leading-6 text-text-secondary">
+                {block.content}
+              </pre>
+            )}
+
+            {block.type === 'image' && block.content && (
+              <a href={block.content} target="_blank" rel="noreferrer">
+                <img
+                  src={block.content}
+                  alt={deliverable.title}
+                  loading="lazy"
+                  className="max-h-[520px] max-w-full object-contain"
+                />
+              </a>
+            )}
+
+            {(block.type === 'file' || block.type === 'link') && block.content && (
+              <a
+                href={block.content}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 break-all text-xs text-[#E32636] hover:underline"
+              >
+                {block.content} <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
+        ))}
+      </div>
+    </article>
+  )
+}
+
+function TaskMethodologyBranch({
+  task,
+  depth = 0,
+  deliverableLinks = [],
+}) {
   const [expanded, setExpanded] = useState(true)
   const hasChildren = task.children.length > 0
   const completed = task.status === 'completed'
@@ -145,6 +224,15 @@ function TaskMethodologyBranch({ task, depth = 0 }) {
               {task.description}
             </p>
           )}
+
+          {deliverableLinks
+            .filter((item) => item.section_task_id === task.id)
+            .map((item) => (
+              <DeliverableContent
+                key={item.id}
+                deliverable={item.deliverable}
+              />
+            ))}
         </div>
       </div>
 
@@ -155,6 +243,7 @@ function TaskMethodologyBranch({ task, depth = 0 }) {
               key={child.id}
               task={child}
               depth={depth + 1}
+              deliverableLinks={deliverableLinks}
             />
           ))}
         </div>
@@ -203,6 +292,7 @@ function ProjectDetails() {
   const [events, setEvents] = useState([])
   const [taskTree, setTaskTree] = useState([])
   const [activityByTask, setActivityByTask] = useState({})
+  const [projectDeliverableLinks, setProjectDeliverableLinks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [taskError, setTaskError] = useState('')
@@ -218,6 +308,7 @@ function ProjectDetails() {
       setEvents([])
       setTaskTree([])
       setActivityByTask({})
+      setProjectDeliverableLinks([])
 
       const { data: projectData, error: projectError } = await supabase
         .from('projects')
@@ -235,6 +326,37 @@ function ProjectDetails() {
       }
 
       setProject(projectData)
+
+      // Load linked Project Description and Methodology Deliverables.
+      const { data: deliverableLinks, error: deliverableLinksError } =
+        await supabase
+          .from('project_deliverable_links')
+          .select(`
+            id,
+            deliverable_id,
+            section_task_id,
+            section_title,
+            is_project_description,
+            sort_order,
+            deliverable:task_deliverables (
+              id,
+              task_id,
+              title,
+              description,
+              content,
+              sort_order
+            )
+          `)
+          .eq('project_id', projectData.id)
+          .order('sort_order', { ascending: true })
+
+      if (!active) return
+
+      if (deliverableLinksError) {
+        setTaskError(deliverableLinksError.message)
+      } else {
+        setProjectDeliverableLinks(deliverableLinks ?? [])
+      }
 
       // Load related academic events.
       const { data: linksData, error: linksError } = await supabase
@@ -446,9 +568,22 @@ function ProjectDetails() {
               About this project
             </h2>
 
-            <div className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
-              {project.description || project.summary || 'No detailed description has been added yet.'}
-            </div>
+            {projectDeliverableLinks
+              .filter((item) => item.is_project_description)
+              .map((item) => (
+                <DeliverableContent
+                  key={item.id}
+                  deliverable={item.deliverable}
+                />
+              ))}
+
+            {!projectDeliverableLinks.some(
+              (item) => item.is_project_description,
+            ) && (
+              <div className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
+                {project.description || project.summary || 'No detailed description has been added yet.'}
+              </div>
+            )}
           </section>
 
           <aside className="space-y-8">
@@ -535,7 +670,11 @@ function ProjectDetails() {
 
               <div className="mt-6">
                 {taskTree.map((task) => (
-                  <TaskMethodologyBranch key={task.id} task={task} />
+                  <TaskMethodologyBranch
+                    key={task.id}
+                    task={task}
+                    deliverableLinks={projectDeliverableLinks}
+                  />
                 ))}
               </div>
             </>
