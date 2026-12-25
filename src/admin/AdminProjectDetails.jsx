@@ -224,6 +224,9 @@ export default function AdminProjectDetails() {
   const [editingDescription, setEditingDescription] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState('')
   const [savingDescription, setSavingDescription] = useState(false)
+  const [editingDocumentation, setEditingDocumentation] = useState(false)
+  const [documentationDraft, setDocumentationDraft] = useState('')
+  const [savingDocumentation, setSavingDocumentation] = useState(false)
   const [availableDeliverables, setAvailableDeliverables] = useState([])
 
   const loadProject = useCallback(async () => {
@@ -360,6 +363,51 @@ export default function AdminProjectDetails() {
     setEditingDescription(false)
     setSavingDescription(false)
     showToast('success', 'Project description updated.')
+  }
+
+  async function saveDocumentation() {
+    const value = documentationDraft.trim()
+
+    if (value) {
+      try {
+        const url = new URL(value)
+        const allowedHosts = ['docs.google.com', 'drive.google.com']
+
+        if (
+          url.protocol !== 'https:' ||
+          !allowedHosts.includes(url.hostname)
+        ) {
+          showToast('error', 'Please enter a valid Google Docs or Google Drive HTTPS link.')
+          return
+        }
+      } catch {
+        showToast('error', 'Please enter a valid Google Docs or Google Drive URL.')
+        return
+      }
+    }
+
+    setSavingDocumentation(true)
+
+    const { data, error } = await supabase
+      .from('projects')
+      .update({ documentation_url: value })
+      .eq('id', projectId)
+      .select('documentation_url')
+      .single()
+
+    if (error) {
+      showToast('error', error.message)
+      setSavingDocumentation(false)
+      return
+    }
+
+    setProject((current) => ({
+      ...current,
+      documentation_url: data.documentation_url,
+    }))
+    setEditingDocumentation(false)
+    setSavingDocumentation(false)
+    showToast('success', 'Documentation link updated.')
   }
 
   useEffect(() => {
@@ -530,72 +578,6 @@ export default function AdminProjectDetails() {
           </section>
 
           <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-semibold text-white">Methodology & Tasks</h2>
-              <span className="text-xs text-neutral-500">
-                {stats.completed}/{stats.total} completed
-              </span>
-            </div>
-
-            <div className="mt-5">
-              <div className="mb-2 flex justify-between text-xs text-neutral-400">
-                <span>Leaf task progress</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="h-2 overflow-hidden bg-neutral-800">
-                <div
-                  className="h-full bg-emerald-500 transition-all"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-
-            {rootDeliverables.length > 0 && (
-              <div className="mt-6 space-y-3">
-                {rootDeliverables.map((deliverable) => (
-                  <div key={deliverable.id}>
-                    <p className="mb-2 text-[10px] uppercase tracking-wider text-neutral-500">
-                      {deliverable.rootTaskTitle} · Project-level Deliverable
-                    </p>
-                    <DeliverablePreview deliverable={deliverable} />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {projectTasks.length ? (
-              <div className="mt-6 space-y-7">
-                {projectTasks.map((section, index) => (
-                  <div key={section.id}>
-                    <div className="mb-3 flex items-start gap-3 border-b border-neutral-800 pb-3">
-                      <span className="pt-0.5 text-xs font-semibold tracking-wider text-emerald-500">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-neutral-200">
-                        {section.title}
-                      </h3>
-                    </div>
-
-                    <div className="space-y-3 pl-3 sm:pl-5">
-                      {section.children?.length ? (
-                        section.children.map((task) => (
-                          <TaskNode key={task.id} task={task} deliverablesByTask={deliverablesByTask} />
-                        ))
-                      ) : (
-                        <TaskNode task={section} />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-5 border border-neutral-800 p-4 text-sm text-neutral-500">
-                No main task is linked to this project yet.
-              </p>
-            )}
-          </section>
-
-          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
             <h2 className="text-lg font-semibold text-white">Related Academic Events</h2>
 
             {events.length ? (
@@ -654,18 +636,75 @@ export default function AdminProjectDetails() {
           <section className="border border-neutral-800 bg-[#111313] p-5">
             <h2 className="text-lg font-semibold text-white">Project Links</h2>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-4">
               {project.repository_url && (
                 <a href={project.repository_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-neutral-400 hover:text-white">
                   <Code2 size={15} /> Repository <ExternalLink size={13} />
                 </a>
               )}
+
               {project.live_url && (
                 <a href={project.live_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-neutral-400 hover:text-white">
                   <FolderKanban size={15} /> Live project <ExternalLink size={13} />
                 </a>
               )}
-              {!project.repository_url && !project.live_url && (
+
+              {project.documentation_url && !editingDocumentation && (
+                <a href={project.documentation_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-emerald-400 hover:text-emerald-300">
+                  <ExternalLink size={15} /> Documentation
+                </a>
+              )}
+
+              {editingDocumentation ? (
+                <div className="space-y-3 border-t border-neutral-800 pt-4">
+                  <label className="block text-xs text-neutral-400">
+                    Google Docs / Google Drive URL
+                  </label>
+                  <input
+                    type="url"
+                    value={documentationDraft}
+                    onChange={(event) => setDocumentationDraft(event.target.value)}
+                    placeholder="https://docs.google.com/document/d/..."
+                    className="w-full border border-neutral-700 bg-[#0b0d0d] px-3 py-3 text-sm text-neutral-200 outline-none focus:border-neutral-500"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={saveDocumentation}
+                      disabled={savingDocumentation}
+                      className="inline-flex items-center gap-2 bg-emerald-600 px-4 py-2.5 text-xs text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <Save size={14} />
+                      {savingDocumentation ? 'Saving...' : 'Save Link'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingDocumentation(false)
+                        setDocumentationDraft(project.documentation_url ?? '')
+                      }}
+                      disabled={savingDocumentation}
+                      className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-50"
+                    >
+                      <X size={14} /> Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDocumentationDraft(project.documentation_url ?? '')
+                    setEditingDocumentation(true)
+                  }}
+                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 hover:text-white"
+                >
+                  <Pencil size={13} />
+                  {project.documentation_url ? 'Edit Documentation Link' : 'Add Documentation Link'}
+                </button>
+              )}
+
+              {!project.repository_url && !project.live_url && !project.documentation_url && (
                 <p className="text-sm text-neutral-500">No external links added.</p>
               )}
             </div>

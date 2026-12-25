@@ -643,6 +643,17 @@ function ProjectDetails() {
                 Live Project <ArrowUpRight size={15} />
               </a>
             )}
+
+            {project.documentation_url && (
+              <a
+                href={project.documentation_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
+              >
+                Documentation <ExternalLink size={14} />
+              </a>
+            )}
           </div>
         </header>
 
@@ -707,64 +718,6 @@ function ProjectDetails() {
             )}
           </aside>
         </div>
-
-        {/* Project methodology and progress */}
-        <section className="border-b border-border py-14">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-                Project Methodology
-              </h2>
-              <p className="mt-3 text-sm text-text-secondary">
-                Main task and its nested implementation tasks.
-              </p>
-            </div>
-
-            {taskTree.length > 0 && (
-              <p className="font-mono text-xs text-text-muted">
-                {stats.completed}/{stats.total} completed · {progress}%
-              </p>
-            )}
-          </div>
-
-          {taskError && (
-            <p className="mt-5 border border-[#E32636]/30 p-4 text-xs leading-6 text-[#E32636]">
-              Task information could not be fully loaded: {taskError}
-            </p>
-          )}
-
-          {taskTree.length > 0 ? (
-            <>
-              <div
-                className="mt-6 h-1.5 overflow-hidden bg-border"
-                role="progressbar"
-                aria-valuenow={progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Project task completion"
-              >
-                <div
-                  className="h-full bg-[#E32636] transition-all"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-
-              <div className="mt-6">
-                {taskTree.map((task) => (
-                  <TaskMethodologyBranch
-                    key={task.id}
-                    task={task}
-                    deliverablesByTask={deliverablesByTask}
-                  />
-                ))}
-              </div>
-            </>
-          ) : !taskError ? (
-            <p className="mt-6 text-sm text-text-muted">
-              No methodology has been linked to this project yet.
-            </p>
-          ) : null}
-        </section>
 
         {/* Complete task activity history */}
         <section className="border-b border-border py-14">
