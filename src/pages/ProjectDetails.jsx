@@ -1,6 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowUpRight, ExternalLink, CalendarDays } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ExternalLink,
+  CalendarDays,
+  Check,
+  Circle,
+  ChevronDown,
+  ChevronRight,
+  History,
+  ListChecks,
+} from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
 const statusLabels = {
@@ -19,17 +30,195 @@ function formatDate(value) {
   })
 }
 
+function formatActivityDate(value) {
+  if (!value) return 'Date not recorded'
+
+  return new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Dhaka',
+  }).format(new Date(value))
+}
+
+function buildTaskTree(tasks) {
+  const nodes = new Map(
+    tasks.map((task) => [task.id, { ...task, children: [] }]),
+  )
+  const roots = []
+
+  nodes.forEach((node) => {
+    const parent = node.parent_task_id ? nodes.get(node.parent_task_id) : null
+    if (parent) parent.children.push(node)
+    else roots.push(node)
+  })
+
+  function sortNodes(items) {
+    items.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    items.forEach((item) => sortNodes(item.children))
+  }
+
+  sortNodes(roots)
+  return roots
+}
+
+function getLeafStats(tasks) {
+  let total = 0
+  let completed = 0
+
+  function visit(task) {
+    if (!task.children.length) {
+      total += 1
+      if (task.status === 'completed') completed += 1
+      return
+    }
+
+    task.children.forEach(visit)
+  }
+
+  tasks.forEach(visit)
+  return { total, completed }
+}
+
+function collectActivities(tasks, activityByTask) {
+  const result = []
+
+  function visit(task) {
+    for (const entry of activityByTask[task.id] ?? []) {
+      result.push({
+        ...entry,
+        task_title: task.title,
+      })
+    }
+
+    task.children.forEach(visit)
+  }
+
+  tasks.forEach(visit)
+  return result.sort(
+    (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at),
+  )
+}
+
+function TaskMethodologyBranch({ task, depth = 0 }) {
+  const [expanded, setExpanded] = useState(true)
+  const hasChildren = task.children.length > 0
+  const completed = task.status === 'completed'
+
+  return (
+    <div className="relative">
+      <div
+        className="flex items-start gap-3 border-b border-border py-4"
+        style={{ marginLeft: `${Math.min(depth, 5) * 16}px` }}
+      >
+        {hasChildren ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={expanded ? 'Collapse task' : 'Expand task'}
+            className="mt-0.5 text-text-muted hover:text-text-primary"
+          >
+            {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </button>
+        ) : (
+          <span className="mt-0.5 w-4 shrink-0">
+            {completed
+              ? <Check size={15} className="text-[#E32636]" />
+              : <Circle size={13} className="text-text-muted" />}
+          </span>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className={`text-sm ${completed ? 'text-text-muted' : 'text-text-primary'}`}>
+              {task.title}
+            </h3>
+            <span className="font-mono text-[9px] uppercase tracking-widest text-text-muted">
+              {completed ? 'Completed' : 'Pending'}
+            </span>
+          </div>
+
+          {task.description && (
+            <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-text-secondary">
+              {task.description}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {hasChildren && expanded && (
+        <div className="border-l border-border pl-2">
+          {task.children.map((child) => (
+            <TaskMethodologyBranch
+              key={child.id}
+              task={child}
+              depth={depth + 1}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ActivityDetails({ details }) {
+  if (!details || typeof details !== 'object') return null
+
+  const fields = [
+    ['outcome_summary', 'Completion Summary'],
+    ['deliverables', 'Deliverables'],
+    ['evidence', 'Evidence / Links'],
+  ]
+
+  const available = fields.filter(([key]) => details[key])
+
+  if (!available.length) return null
+
+  return (
+    <div className="mt-4 space-y-3">
+      {available.map(([key, label]) => (
+        <div key={key}>
+          <p className="mb-1 font-mono text-[9px] uppercase tracking-widest text-text-muted">
+            {label}
+          </p>
+          <p className="whitespace-pre-wrap break-words text-xs leading-6 text-text-secondary">
+            {details[key]}
+          </p>
+        </div>
+      ))}
+      {details.completion_date && (
+        <p className="text-[10px] text-text-muted">
+          Completion date: {formatDate(details.completion_date)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function ProjectDetails() {
   const { slug } = useParams()
   const [project, setProject] = useState(null)
   const [events, setEvents] = useState([])
+  const [taskTree, setTaskTree] = useState([])
+  const [activityByTask, setActivityByTask] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [taskError, setTaskError] = useState('')
 
   useEffect(() => {
     let active = true
 
     async function loadProject() {
+      setLoading(true)
+      setError('')
+      setTaskError('')
+      setProject(null)
+      setEvents([])
+      setTaskTree([])
+      setActivityByTask({})
+
       const { data: projectData, error: projectError } = await supabase
         .from('projects')
         .select('*')
@@ -47,6 +236,7 @@ function ProjectDetails() {
 
       setProject(projectData)
 
+      // Load related academic events.
       const { data: linksData, error: linksError } = await supabase
         .from('event_projects')
         .select('event_id')
@@ -56,32 +246,109 @@ function ProjectDetails() {
 
       if (linksError) {
         setError(linksError.message)
+      } else {
+        const eventIds = (linksData || []).map((item) => item.event_id)
+
+        if (eventIds.length) {
+          const { data: eventData, error: eventError } = await supabase
+            .from('academic_events')
+            .select('id, title, slug, event_date, category, summary')
+            .in('id', eventIds)
+            .eq('visibility', 'published')
+            .order('event_date', { ascending: false })
+
+          if (!active) return
+
+          if (eventError) setError(eventError.message)
+          else setEvents(eventData || [])
+        }
+      }
+
+      // Load the single main task associated with this project.
+      const { data: rootTasks, error: rootError } = await supabase
+        .from('tasks')
+        .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
+        .eq('project_id', projectData.id)
+        .is('parent_task_id', null)
+        .order('sort_order', { ascending: true })
+
+      if (!active) return
+
+      if (rootError) {
+        setTaskError(rootError.message)
         setLoading(false)
         return
       }
 
-      const eventIds = (linksData || []).map((item) => item.event_id)
+      const allTasks = [...(rootTasks ?? [])]
+      const loadedIds = new Set(allTasks.map((task) => task.id))
+      let parentIds = allTasks.map((task) => task.id)
 
-      if (eventIds.length) {
-        const { data: eventData, error: eventError } = await supabase
-          .from('academic_events')
-          .select('id, title, slug, event_date, category, summary')
-          .in('id', eventIds)
-          .eq('visibility', 'published')
-          .order('event_date', { ascending: false })
+      // Recursively load every descendant.
+      while (parentIds.length) {
+        const { data: children, error: childrenError } = await supabase
+          .from('tasks')
+          .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
+          .in('parent_task_id', parentIds)
+          .order('sort_order', { ascending: true })
 
         if (!active) return
 
-        if (eventError) setError(eventError.message)
-        else setEvents(eventData || [])
+        if (childrenError) {
+          setTaskError(childrenError.message)
+          break
+        }
+
+        const newChildren = (children ?? []).filter(
+          (task) => !loadedIds.has(task.id),
+        )
+
+        newChildren.forEach((task) => {
+          loadedIds.add(task.id)
+          allTasks.push(task)
+        })
+
+        parentIds = newChildren.map((task) => task.id)
       }
 
+      if (allTasks.length) {
+        const { data: activityData, error: activityError } = await supabase
+          .from('task_activity_entries')
+          .select('id, task_id, event_type, details, occurred_at')
+          .in('task_id', allTasks.map((task) => task.id))
+          .order('occurred_at', { ascending: false })
+
+        if (!active) return
+
+        if (activityError) {
+          setTaskError((current) => current || activityError.message)
+        } else {
+          const grouped = {}
+          for (const entry of activityData ?? []) {
+            if (!grouped[entry.task_id]) grouped[entry.task_id] = []
+            grouped[entry.task_id].push(entry)
+          }
+          setActivityByTask(grouped)
+        }
+      }
+
+      setTaskTree(buildTaskTree(allTasks))
       setLoading(false)
     }
 
     loadProject()
     return () => { active = false }
   }, [slug])
+
+  const stats = useMemo(() => getLeafStats(taskTree), [taskTree])
+  const progress = stats.total
+    ? Math.round((stats.completed / stats.total) * 100)
+    : 0
+
+  const activityHistory = useMemo(
+    () => collectActivities(taskTree, activityByTask),
+    [taskTree, activityByTask],
+  )
 
   if (loading) {
     return (
@@ -224,6 +491,110 @@ function ProjectDetails() {
             )}
           </aside>
         </div>
+
+        {/* Project methodology and progress */}
+        <section className="border-b border-border py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
+                Project Methodology
+              </h2>
+              <p className="mt-3 text-sm text-text-secondary">
+                Main task and its nested implementation tasks.
+              </p>
+            </div>
+
+            {taskTree.length > 0 && (
+              <p className="font-mono text-xs text-text-muted">
+                {stats.completed}/{stats.total} completed · {progress}%
+              </p>
+            )}
+          </div>
+
+          {taskError && (
+            <p className="mt-5 border border-[#E32636]/30 p-4 text-xs leading-6 text-[#E32636]">
+              Task information could not be fully loaded: {taskError}
+            </p>
+          )}
+
+          {taskTree.length > 0 ? (
+            <>
+              <div
+                className="mt-6 h-1.5 overflow-hidden bg-border"
+                role="progressbar"
+                aria-valuenow={progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Project task completion"
+              >
+                <div
+                  className="h-full bg-[#E32636] transition-all"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+
+              <div className="mt-6">
+                {taskTree.map((task) => (
+                  <TaskMethodologyBranch key={task.id} task={task} />
+                ))}
+              </div>
+            </>
+          ) : !taskError ? (
+            <p className="mt-6 text-sm text-text-muted">
+              No methodology has been linked to this project yet.
+            </p>
+          ) : null}
+        </section>
+
+        {/* Complete task activity history */}
+        <section className="border-b border-border py-14">
+          <div className="flex items-center gap-3">
+            <History size={17} className="text-[#E32636]" />
+            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
+              Task Activity History
+            </h2>
+          </div>
+
+          {activityHistory.length ? (
+            <div className="mt-8 space-y-0">
+              {activityHistory.map((entry) => {
+                const completed = entry.event_type === 'completed'
+
+                return (
+                  <article key={entry.id} className="border-l border-border py-5 pl-5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className={`font-mono text-[10px] uppercase tracking-widest ${
+                        completed ? 'text-[#E32636]' : 'text-text-muted'
+                      }`}>
+                        {completed ? 'Task completed' : entry.event_type}
+                      </span>
+                      <span className="text-[10px] text-text-muted">
+                        {formatActivityDate(entry.occurred_at)}
+                      </span>
+                    </div>
+
+                    <h3 className="mt-2 text-sm font-medium text-text-primary">
+                      {entry.task_title}
+                    </h3>
+
+                    {entry.event_type === 'reopened' && (
+                      <p className="mt-2 text-xs text-text-secondary">
+                        This task was reopened. Previous completion records remain preserved.
+                      </p>
+                    )}
+
+                    <ActivityDetails details={entry.details} />
+                  </article>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="mt-6 text-sm text-text-muted">
+              <ListChecks size={15} className="mr-2 inline" />
+              No task activity has been recorded yet.
+            </p>
+          )}
+        </section>
 
         <section className="py-14">
           <h2 className="mb-8 font-mono text-xs uppercase tracking-[0.2em] text-text-muted">

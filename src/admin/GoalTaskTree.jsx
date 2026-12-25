@@ -14,9 +14,10 @@ import {
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
 
-function TaskForm({ initialValue, onSave, onClose, saving, title }) {
+function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [], showProjectSelector = false }) {
   const [taskTitle, setTaskTitle] = useState(initialValue?.title ?? '')
   const [description, setDescription] = useState(initialValue?.description ?? '')
+  const [projectId, setProjectId] = useState(initialValue?.project_id ?? '')
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -25,6 +26,7 @@ function TaskForm({ initialValue, onSave, onClose, saving, title }) {
     onSave({
       title: taskTitle.trim(),
       description: description.trim(),
+      ...(showProjectSelector ? { project_id: projectId || null } : {}),
     })
   }
 
@@ -64,6 +66,30 @@ function TaskForm({ initialValue, onSave, onClose, saving, title }) {
           placeholder="Add task details..."
           className="mt-2 w-full resize-y border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
         />
+
+        {showProjectSelector && (
+          <div className="mt-5">
+            <label className="block text-xs font-medium text-neutral-400">
+              Associated Project <span className="text-neutral-600">(optional)</span>
+            </label>
+            <select
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              className="mt-2 w-full border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm text-neutral-200 outline-none focus:border-red-500"
+            >
+              <option value="">No associated project</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.title} · {project.status}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-[11px] leading-5 text-neutral-600">
+              Only this root task can be linked to a Project. Its nested subtasks
+              will automatically belong to the same Project methodology.
+            </p>
+          </div>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
           <button
@@ -318,6 +344,7 @@ function TaskBranch({
 export default function GoalTaskTree({ goalId, archived = false }) {
   const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
+  const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [busyTaskId, setBusyTaskId] = useState('')
@@ -342,6 +369,18 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     }
 
     setLoading(true)
+
+    const { data: projectData, error: projectError } = await supabase
+      .from('projects')
+      .select('id, title, status')
+      .order('title', { ascending: true })
+
+    if (projectError) {
+      showToast('error', `Could not load Projects: ${projectError.message}`)
+    } else {
+      setProjects(projectData ?? [])
+    }
+
     const { data: links, error: linkError } = await supabase
       .from('task_goals')
       .select('task_id')
@@ -365,7 +404,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     // Load the Goal's directly linked tasks first.
     const { data: rootTasks, error: rootError } = await supabase
       .from('tasks')
-      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
+      .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at, updated_at')
       .in('id', rootTaskIds)
       .order('sort_order', { ascending: true })
 
@@ -383,7 +422,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     while (parentIds.length) {
       const { data: children, error: childrenError } = await supabase
         .from('tasks')
-        .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
+        .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at, updated_at')
         .in('parent_task_id', parentIds)
         .order('sort_order', { ascending: true })
 
@@ -550,23 +589,23 @@ export default function GoalTaskTree({ goalId, archived = false }) {
         }
 
     try {
-      if (!isReopening) {
-        const { data: activityEntry, error: activityError } = await supabase
-          .from('task_activity_entries')
-          .insert({
-            task_id: task.id,
-            event_type: 'completed',
-            details,
-          })
-          .select('id')
-          .single()
+      // Insert the detailed event first. The database trigger added in
+      // migration 0009 recognizes it and skips its generic duplicate event.
+      const { data: activityEntry, error: activityError } = await supabase
+        .from('task_activity_entries')
+        .insert({
+          task_id: task.id,
+          event_type: isReopening ? 'reopened' : 'completed',
+          details,
+        })
+        .select('id')
+        .single()
 
-        if (activityError) {
-          throw new Error(`Could not save completion history: ${activityError.message}`)
-        }
-
-        activityEntryId = activityEntry.id
+      if (activityError) {
+        throw new Error(`Could not save ${isReopening ? 'reopen' : 'completion'} history: ${activityError.message}`)
       }
+
+      activityEntryId = activityEntry.id
 
       const { error: updateError } = await supabase
         .from('tasks')
@@ -577,37 +616,13 @@ export default function GoalTaskTree({ goalId, archived = false }) {
         .eq('id', task.id)
 
       if (updateError) {
-        if (activityEntryId) {
-          await supabase
-            .from('task_activity_entries')
-            .delete()
-            .eq('id', activityEntryId)
-          activityEntryId = null
-        }
+        await supabase
+          .from('task_activity_entries')
+          .delete()
+          .eq('id', activityEntryId)
+        activityEntryId = null
 
         throw new Error(`Could not update task: ${updateError.message}`)
-      }
-
-      if (isReopening) {
-        const { error: activityError } = await supabase
-          .from('task_activity_entries')
-          .insert({
-            task_id: task.id,
-            event_type: 'reopened',
-            details,
-          })
-
-        if (activityError) {
-          await supabase
-            .from('tasks')
-            .update({
-              status: 'completed',
-              completed_at: task.completed_at,
-            })
-            .eq('id', task.id)
-
-          throw new Error(`Could not save reopen history: ${activityError.message}`)
-        }
       }
 
       succeeded = true
@@ -757,6 +772,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 : 'Create Task'
           }
           initialValue={editingTask}
+          projects={projects}
+          showProjectSelector={!parentTask && (!editingTask || !editingTask.parent_task_id)}
           onSave={saveTask}
           onClose={() => {
             setFormOpen(false)
@@ -867,7 +884,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
               </div>
             )}
 
-            <div className="mt-6 flex justify-end gap-3">
+
+        <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={Boolean(busyTaskId)}
@@ -937,7 +955,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
               This action cannot be undone.
             </p>
 
-            <div className="mt-6 flex justify-end gap-3">
+
+        <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={Boolean(busyTaskId)}
