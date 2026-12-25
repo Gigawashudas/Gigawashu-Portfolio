@@ -10,7 +10,7 @@ import {
   Target,
   ArrowUpRight,
   ListChecks,
-} from 'lucide-react'
+  Plus,} from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 
 function formatJourneyDate(value) {
@@ -473,14 +473,24 @@ export default function Journey() {
                         }))
                       }
                       aria-expanded={Boolean(expandedRoadmaps[goal.id])}
-                      className="mt-8 inline-flex items-center gap-2 border-t border-border pt-6 text-xs font-semibold uppercase tracking-[0.13em] text-text-primary transition-colors hover:text-accent"
+                      className="mt-8 flex w-full items-center justify-between gap-4 border border-border bg-background/70 px-5 py-4 text-left transition-all hover:border-accent/60 hover:bg-accent/5 group"
                     >
-                      {expandedRoadmaps[goal.id] ? 'Hide Learning Roadmap' : 'View Learning Roadmap'}
-                      {expandedRoadmaps[goal.id] ? (
-                        <ChevronDown size={15} />
-                      ) : (
-                        <ArrowUpRight size={15} />
-                      )}
+                      <span className="flex min-w-0 items-center gap-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-accent/30 bg-accent/5 text-accent">
+                          <ListChecks size={18} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-text-primary group-hover:text-accent">
+                            {expandedRoadmaps[goal.id] ? 'Hide Learning Roadmap' : 'View Learning Roadmap'}
+                          </span>
+                          <span className="mt-1 block text-xs text-text-muted">
+                            {goal.taskStats.total} learning tasks · {goal.taskStats.completed} completed · {goal.taskStats.progress}% progress
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-border text-text-secondary transition-colors group-hover:border-accent group-hover:text-accent">
+                        {expandedRoadmaps[goal.id] ? <ChevronDown size={16} /> : <Plus size={16} />}
+                      </span>
                     </button>
 
                     {expandedRoadmaps[goal.id] && (
@@ -553,14 +563,24 @@ export default function Journey() {
                         }))
                       }
                       aria-expanded={expanded}
-                      className="mt-8 inline-flex items-center gap-2 border-t border-border pt-6 text-xs font-semibold uppercase tracking-[0.13em] text-text-primary transition-colors hover:text-accent"
+                      className="mt-4 flex w-full items-center justify-between gap-4 border border-border bg-background/70 px-5 py-4 text-left transition-all hover:border-accent/60 hover:bg-accent/5 group"
                     >
-                      {expanded ? 'Hide milestones' : 'View completed milestones'}
-                      {expanded ? (
-                        <ChevronDown size={15} />
-                      ) : (
-                        <ArrowUpRight size={15} />
-                      )}
+                      <span className="flex min-w-0 items-center gap-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-accent/30 bg-accent/5 text-accent">
+                          <Clock3 size={18} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-text-primary group-hover:text-accent">
+                            {expanded ? 'Hide Completed Milestones' : 'View Completed Milestones'}
+                          </span>
+                          <span className="mt-1 block text-xs text-text-muted">
+                            {goal.history.length} recorded {goal.history.length === 1 ? 'milestone' : 'milestones'} · View completion history
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-border text-text-secondary transition-colors group-hover:border-accent group-hover:text-accent">
+                        {expanded ? <ChevronDown size={16} /> : <Plus size={16} />}
+                      </span>
                     </button>
 
                     {expanded && (
