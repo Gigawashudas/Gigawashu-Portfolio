@@ -103,6 +103,37 @@ function collectActivities(tasks, activityByTask) {
 }
 
 
+function isSafeExternalUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false
+
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+function parseTableContent(content) {
+  if (typeof content !== 'string' || !content.trim()) return []
+
+  const lines = content.trim().split(/\r?\n/).filter(Boolean)
+  const rows = lines.map((line) => {
+    const separator = line.includes('\t') ? '\t' : '|'
+
+    return line
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split(separator)
+      .map((cell) => cell.trim())
+  })
+
+  return rows.filter((row) =>
+    !row.every((cell) => /^:?-{3,}:?$/.test(cell)),
+  )
+}
+
 function DeliverableContent({ deliverable }) {
   if (!deliverable) return null
 
@@ -122,61 +153,132 @@ function DeliverableContent({ deliverable }) {
         </p>
       )}
 
-      <div className="mt-4 space-y-4">
-        {blocks.map((block, index) => (
-          <div key={block.id ?? index}>
-            {block.type === 'heading' && (
-              <h4 className="text-base font-semibold text-text-primary">
-                {block.content}
+      <div className="mt-4 space-y-5">
+        {blocks.map((block, index) => {
+          const key = block.id ?? `${block.type ?? 'block'}-${index}`
+          const content = typeof block.content === 'string'
+            ? block.content
+            : ''
+
+          if (block.type === 'heading') {
+            return (
+              <h4 key={key} className="text-base font-semibold text-text-primary">
+                {content}
               </h4>
-            )}
+            )
+          }
 
-            {block.type === 'paragraph' && (
-              <p className="whitespace-pre-wrap text-sm leading-7 text-text-secondary">
-                {block.content}
-              </p>
-            )}
-
-            {block.type === 'code' && (
-              <pre className="overflow-x-auto border border-border bg-black/30 p-4 text-xs leading-6 text-text-secondary">
-                <code>{block.content}</code>
-              </pre>
-            )}
-
-            {block.type === 'table' && (
-              <pre className="overflow-x-auto whitespace-pre-wrap border border-border p-3 text-xs leading-6 text-text-secondary">
-                {block.content}
-              </pre>
-            )}
-
-            {block.type === 'image' && block.content && (
-              <a href={block.content} target="_blank" rel="noreferrer">
-                <img
-                  src={block.content}
-                  alt={deliverable.title}
-                  loading="lazy"
-                  className="max-h-[520px] max-w-full object-contain"
-                />
-              </a>
-            )}
-
-            {(block.type === 'file' || block.type === 'link') && block.content && (
-              <a
-                href={block.content}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 break-all text-xs text-[#E32636] hover:underline"
+          if (block.type === 'code') {
+            return (
+              <pre
+                key={key}
+                className="overflow-x-auto border border-border bg-black/30 p-4 text-xs leading-6 text-text-secondary"
               >
-                {block.content} <ExternalLink size={12} />
-              </a>
-            )}
-          </div>
-        ))}
+                <code>{content}</code>
+              </pre>
+            )
+          }
+
+          if (block.type === 'table') {
+            const rows = parseTableContent(content)
+
+            if (!rows.length) return null
+
+            return (
+              <div key={key} className="overflow-x-auto border border-border">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-black/10">
+                      {rows[0].map((cell, cellIndex) => (
+                        <th
+                          key={cellIndex}
+                          className="border-r border-border px-3 py-3 font-semibold text-text-primary last:border-r-0"
+                        >
+                          {cell}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(1).map((row, rowIndex) => (
+                      <tr key={rowIndex} className="border-b border-border last:border-b-0">
+                        {rows[0].map((_, cellIndex) => (
+                          <td
+                            key={cellIndex}
+                            className="border-r border-border px-3 py-3 leading-6 text-text-secondary last:border-r-0"
+                          >
+                            {row[cellIndex] ?? ''}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          }
+
+          if (block.type === 'image') {
+            if (!isSafeExternalUrl(content)) return null
+
+            return (
+              <figure key={key} className="space-y-2">
+                <a href={content} target="_blank" rel="noreferrer">
+                  <img
+                    src={content}
+                    alt={block.alt || block.caption || deliverable.title || 'Project deliverable image'}
+                    loading="lazy"
+                    className="max-h-[520px] max-w-full object-contain"
+                  />
+                </a>
+                {block.caption && (
+                  <figcaption className="text-xs leading-6 text-text-muted">
+                    {block.caption}
+                  </figcaption>
+                )}
+              </figure>
+            )
+          }
+
+          if (block.type === 'file' || block.type === 'link') {
+            if (!content) return null
+
+            const safeUrl = isSafeExternalUrl(content)
+            const label = block.label || content
+
+            return (
+              <div key={key}>
+                {safeUrl ? (
+                  <a
+                    href={content}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 break-all text-xs text-[#E32636] hover:underline"
+                  >
+                    {label} <ExternalLink size={12} />
+                  </a>
+                ) : (
+                  <span className="break-all text-xs text-text-secondary">
+                    {label}
+                  </span>
+                )}
+              </div>
+            )
+          }
+
+          return (
+            <p
+              key={key}
+              className="whitespace-pre-wrap break-words text-sm leading-7 text-text-secondary"
+            >
+              {content}
+            </p>
+          )
+        })}
       </div>
     </article>
   )
 }
-
 function TaskMethodologyBranch({
   task,
   depth = 0,

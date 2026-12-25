@@ -39,62 +39,303 @@ const eventLabels = {
   deliverable_reordered: 'Deliverables reordered',
 }
 
-function ContentBlockEditor({ blocks, onChange }) {
-  const updateBlock = (id, changes) => {
-    onChange(blocks.map((block) =>
-      block.id === id ? { ...block, ...changes } : block
-    ))
+
+function normalizeContentBlocks(blocks) {
+  return (Array.isArray(blocks) ? blocks : []).map((block) => ({
+    ...block,
+    id: block.id || crypto.randomUUID(),
+    type: block.type || 'paragraph',
+    content: block.content ?? '',
+  }))
+}
+
+function isSafeExternalUrl(value) {
+  if (!value?.trim()) return false
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+function parseTableContent(value) {
+  const lines = (value ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+  const rows = lines.map((line) => {
+    const separator = line.includes('|') ? '|' : '\t'
+    return line
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split(separator)
+      .map((cell) => cell.trim())
+  })
+
+  return rows.filter((row) =>
+    !row.every((cell) => /^:?-{3,}:?$/.test(cell))
+  )
+}
+
+function DeliverableContentPreview({ blocks = [] }) {
+  if (!blocks.length) {
+    return <p className="text-xs text-neutral-600">No content blocks.</p>
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {blocks.map((block, index) => {
+        const content = block.content ?? ''
+
+        if (block.type === 'heading') {
+          return (
+            <h4 key={block.id ?? index} className="text-base font-semibold text-neutral-200">
+              {content}
+            </h4>
+          )
+        }
+
+        if (block.type === 'code') {
+          return (
+            <pre key={block.id ?? index} className="overflow-x-auto border border-neutral-800 bg-[#090A0A] p-3 text-xs text-neutral-300">
+              <code>{content}</code>
+            </pre>
+          )
+        }
+
+        if (block.type === 'table') {
+          const rows = parseTableContent(content)
+          if (!rows.length) {
+            return <p key={block.id ?? index} className="whitespace-pre-wrap text-sm text-neutral-400">{content || 'Empty table'}</p>
+          }
+
+          return (
+            <div key={block.id ?? index} className="overflow-x-auto border border-neutral-800">
+              <table className="w-full border-collapse text-left text-xs">
+                {rows.length > 0 && (
+                  <thead className="bg-neutral-900 text-neutral-200">
+                    <tr>
+                      {rows[0].map((cell, cellIndex) => (
+                        <th key={cellIndex} className="border-b border-neutral-800 px-3 py-2 font-semibold">
+                          {cell}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
+                <tbody>
+                  {rows.slice(1).map((row, rowIndex) => (
+                    <tr key={rowIndex} className="text-neutral-400">
+                      {row.map((cell, cellIndex) => (
+                        <td key={cellIndex} className="border-b border-neutral-800 px-3 py-2">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+
+        if (block.type === 'image') {
+          return (
+            <figure key={block.id ?? index} className="space-y-2">
+              {isSafeExternalUrl(content) ? (
+                <a href={content} target="_blank" rel="noreferrer">
+                  <img
+                    src={content}
+                    alt={block.alt || block.caption || 'Deliverable image'}
+                    loading="lazy"
+                    className="max-h-[520px] max-w-full border border-neutral-800 object-contain"
+                  />
+                </a>
+              ) : (
+                <p className="text-xs text-neutral-500">A valid HTTP(S) image URL is required.</p>
+              )}
+              {block.caption && (
+                <figcaption className="text-xs text-neutral-500">{block.caption}</figcaption>
+              )}
+            </figure>
+          )
+        }
+
+        if (block.type === 'file' || block.type === 'link') {
+          return (
+            <div key={block.id ?? index}>
+              {isSafeExternalUrl(content) ? (
+                <a
+                  href={content}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all text-sm text-red-400 underline hover:text-red-300"
+                >
+                  {block.label || content}
+                </a>
+              ) : (
+                <p className="break-all text-sm text-neutral-500">{block.label || content || 'No URL provided'}</p>
+              )}
+            </div>
+          )
+        }
+
+        return (
+          <p key={block.id ?? index} className="whitespace-pre-wrap text-sm leading-7 text-neutral-300">
+            {content}
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
+function ContentBlockEditor({ blocks, onChange }) {
+  const updateBlock = (index, changes) => {
+    onChange(blocks.map((block, blockIndex) =>
+      blockIndex === index ? { ...block, ...changes } : block
+    ))
+  }
+
+  const moveBlock = (index, direction) => {
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= blocks.length) return
+
+    const next = [...blocks]
+    ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
+    onChange(next)
+  }
+
+  const addBlock = (type = 'paragraph') => {
+    onChange([
+      ...blocks,
+      {
+        id: crypto.randomUUID(),
+        type,
+        content: '',
+        ...(type === 'image' ? { alt: '', caption: '' } : {}),
+        ...(type === 'file' || type === 'link' ? { label: '' } : {}),
+      },
+    ])
+  }
+
+  return (
+    <div className="space-y-4">
       {blocks.map((block, index) => (
-        <div key={block.id ?? index} className="space-y-2 border-l-2 border-neutral-800 pl-3">
+        <div key={block.id ?? index} className="space-y-3 border-l-2 border-neutral-800 pl-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <select
               value={block.type || 'paragraph'}
-              onChange={(event) => updateBlock(block.id, { type: event.target.value })}
+              onChange={(event) => updateBlock(index, { type: event.target.value })}
               className="border border-neutral-800 bg-[#090A0A] px-2 py-2 text-xs text-neutral-300"
             >
               <option value="heading">Heading</option>
               <option value="paragraph">Paragraph</option>
               <option value="code">Code</option>
               <option value="table">Table</option>
-              <option value="image">Image URL</option>
-              <option value="file">File URL</option>
+              <option value="image">Image</option>
+              <option value="file">File</option>
               <option value="link">Link</option>
             </select>
-            <button
-              type="button"
-              onClick={() => onChange(blocks.filter((item) => item.id !== block.id))}
-              className="text-xs text-neutral-500 hover:text-red-400"
-            >
-              Remove block
-            </button>
+
+            <div className="flex items-center gap-3">
+              <button type="button" disabled={index === 0} onClick={() => moveBlock(index, -1)} className="text-xs text-neutral-500 hover:text-white disabled:opacity-20">
+                Move up
+              </button>
+              <button type="button" disabled={index === blocks.length - 1} onClick={() => moveBlock(index, 1)} className="text-xs text-neutral-500 hover:text-white disabled:opacity-20">
+                Move down
+              </button>
+              <button type="button" onClick={() => onChange(blocks.filter((_, blockIndex) => blockIndex !== index))} className="text-xs text-red-400 hover:text-red-300">
+                Remove
+              </button>
+            </div>
           </div>
-          <textarea
-            rows={block.type === 'code' || block.type === 'table' ? 5 : 3}
-            value={block.content ?? ''}
-            onChange={(event) => updateBlock(block.id, { content: event.target.value })}
-            placeholder={`${block.type || 'paragraph'} content...`}
-            className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
-          />
+
+          {block.type === 'image' ? (
+            <div className="space-y-2">
+              <input
+                value={block.content ?? ''}
+                onChange={(event) => updateBlock(index, { content: event.target.value })}
+                placeholder="Image URL (https://...)"
+                className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+              <input
+                value={block.alt ?? ''}
+                onChange={(event) => updateBlock(index, { alt: event.target.value })}
+                placeholder="Alternative text (accessibility)"
+                className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+              <input
+                value={block.caption ?? ''}
+                onChange={(event) => updateBlock(index, { caption: event.target.value })}
+                placeholder="Optional image caption"
+                className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+            </div>
+          ) : block.type === 'file' || block.type === 'link' ? (
+            <div className="space-y-2">
+              <input
+                value={block.content ?? ''}
+                onChange={(event) => updateBlock(index, { content: event.target.value })}
+                placeholder="URL (https://...)"
+                className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+              <input
+                value={block.label ?? ''}
+                onChange={(event) => updateBlock(index, { label: event.target.value })}
+                placeholder={block.type === 'file' ? 'File name / display label' : 'Link text'}
+                className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+            </div>
+          ) : (
+            <textarea
+              rows={block.type === 'code' || block.type === 'table' ? 6 : 3}
+              value={block.content ?? ''}
+              onChange={(event) => updateBlock(index, { content: event.target.value })}
+              placeholder={
+                block.type === 'table'
+                  ? 'Header 1 | Header 2\nValue 1 | Value 2\nValue 3 | Value 4'
+                  : `${block.type || 'paragraph'} content...`
+              }
+              className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+            />
+          )}
+
+          {block.type === 'table' && (
+            <p className="text-[10px] text-neutral-600">
+              First line is the header. Separate columns with | or tabs. Each following line is a row.
+            </p>
+          )}
         </div>
       ))}
-      <button
-        type="button"
-        onClick={() => onChange([
-          ...blocks,
-          {
-            id: crypto.randomUUID(),
-            type: 'paragraph',
-            content: '',
-          },
-        ])}
-        className="text-xs text-red-400 hover:text-red-300"
-      >
-        + Add content block
-      </button>
+
+      <div className="flex flex-wrap gap-2">
+        <select
+          id="new-deliverable-block-type"
+          defaultValue="paragraph"
+          className="border border-neutral-800 bg-[#090A0A] px-2 py-2 text-xs text-neutral-300"
+        >
+          <option value="heading">Heading</option>
+          <option value="paragraph">Paragraph</option>
+          <option value="code">Code</option>
+          <option value="table">Table</option>
+          <option value="image">Image</option>
+          <option value="file">File</option>
+          <option value="link">Link</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => {
+            const selector = document.getElementById('new-deliverable-block-type')
+            addBlock(selector?.value || 'paragraph')
+          }}
+          className="text-xs text-red-400 hover:text-red-300"
+        >
+          + Add content block
+        </button>
+      </div>
     </div>
   )
 }
@@ -240,14 +481,14 @@ function DeliverableCard({
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(deliverable.title ?? '')
   const [description, setDescription] = useState(deliverable.description ?? '')
-  const [blocks, setBlocks] = useState(deliverable.content ?? [])
+  const [blocks, setBlocks] = useState(() => normalizeContentBlocks(deliverable.content))
   const [saving, setSaving] = useState(false)
   const [showVersions, setShowVersions] = useState(false)
 
   useEffect(() => {
     setTitle(deliverable.title ?? '')
     setDescription(deliverable.description ?? '')
-    setBlocks(deliverable.content ?? [])
+    setBlocks(normalizeContentBlocks(deliverable.content))
   }, [deliverable])
 
   async function save() {
@@ -393,33 +634,7 @@ function DeliverableCard({
               {deliverable.description}
             </p>
           )}
-          {(deliverable.content ?? []).map((block, blockIndex) => (
-            <div key={block.id ?? blockIndex}>
-              {block.type === 'heading' ? (
-                <h4 className="text-base font-semibold text-neutral-200">{block.content}</h4>
-              ) : block.type === 'code' ? (
-                <pre className="overflow-x-auto border border-neutral-800 bg-[#090A0A] p-3 text-xs text-neutral-300">
-                  <code>{block.content}</code>
-                </pre>
-              ) : block.type === 'image' ? (
-                <div>
-                  {block.content && (
-                    <a href={block.content} target="_blank" rel="noreferrer" className="text-xs text-red-400 underline">
-                      Open image
-                    </a>
-                  )}
-                </div>
-              ) : block.type === 'file' || block.type === 'link' ? (
-                <a href={block.content} target="_blank" rel="noreferrer" className="break-all text-sm text-red-400 underline">
-                  {block.content}
-                </a>
-              ) : (
-                <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-300">
-                  {block.content}
-                </p>
-              )}
-            </div>
-          ))}
+          <DeliverableContentPreview blocks={deliverable.content ?? []} />
         </div>
       )}
 
@@ -444,6 +659,9 @@ function DeliverableCard({
               {version.description && (
                 <p className="mt-1 text-xs text-neutral-500">{version.description}</p>
               )}
+              <div className="mt-3">
+                <DeliverableContentPreview blocks={normalizeContentBlocks(version.content)} />
+              </div>
             </div>
           ))}
         </div>
