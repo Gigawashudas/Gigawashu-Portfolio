@@ -85,14 +85,6 @@ function TaskNode({ task, depth = 0 }) {
           </div>
         </div>
 
-        {task.goal_id && (
-          <Link
-            to={`/admin/goals/${task.goal_id}/tasks/${task.id}`}
-            className="shrink-0 border border-neutral-700 px-2.5 py-1.5 text-[10px] font-medium text-neutral-400 transition hover:border-emerald-600 hover:text-emerald-400 sm:px-3 sm:text-xs"
-          >
-            Details
-          </Link>
-        )}
       </div>
 
       {hasChildren && expanded && (
@@ -183,7 +175,7 @@ export default function AdminProjectDetails() {
         .eq('project_id', projectId),
       supabase
         .from('tasks')
-        .select('id, title, status, parent_task_id, sort_order, goal_id')
+        .select('id, title, status, parent_task_id, sort_order')
         .eq('project_id', projectId)
         .is('parent_task_id', null)
         .order('sort_order', { ascending: true }),
@@ -209,7 +201,7 @@ export default function AdminProjectDetails() {
     async function loadChildren(parentId) {
       const { data, error } = await supabase
         .from('tasks')
-        .select('id, title, status, parent_task_id, sort_order, goal_id')
+        .select('id, title, status, parent_task_id, sort_order')
         .eq('parent_task_id', parentId)
         .order('sort_order', { ascending: true })
 
