@@ -149,7 +149,7 @@ function TaskBranch({
   busyTaskId,
   activityEntries = [],
 }) {
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(false)
   const navigate = useNavigate()
   const hasChildren = task.children.length > 0
   const completed = task.status === 'completed'
