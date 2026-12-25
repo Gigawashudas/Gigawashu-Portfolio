@@ -395,6 +395,21 @@ export default function AdminProjectDetails() {
     grouped[deliverable.task_id].push(deliverable)
     return grouped
   }, {})
+
+  const taskTitleById = {}
+  function collectTaskTitles(items) {
+    for (const task of items) {
+      taskTitleById[task.id] = task.title
+      collectTaskTitles(task.children ?? [])
+    }
+  }
+  collectTaskTitles(taskTree)
+
+  const allProjectDeliverables = availableDeliverables.map((deliverable) => ({
+    ...deliverable,
+    taskTitle: taskTitleById[deliverable.task_id] ?? 'Unknown Task',
+  }))
+
   const rootDeliverables = taskTree.flatMap((task) =>
     (deliverablesByTask[task.id] ?? []).map((deliverable) => ({
       ...deliverable,
@@ -590,6 +605,37 @@ export default function AdminProjectDetails() {
             ) : (
               <p className="mt-5 border border-neutral-800 p-4 text-sm text-neutral-500">
                 No main task is linked to this project yet.
+              </p>
+            )}
+          </section>
+
+          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-white">
+                All Project Deliverables
+              </h2>
+              <span className="text-xs text-neutral-500">
+                {allProjectDeliverables.length} total
+              </span>
+            </div>
+
+            {allProjectDeliverables.length ? (
+              <div className="mt-5 space-y-5">
+                {allProjectDeliverables.map((deliverable) => (
+                  <div
+                    key={deliverable.id}
+                    className="border-t border-neutral-800 pt-4"
+                  >
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-500">
+                      Task: {deliverable.taskTitle}
+                    </p>
+                    <DeliverablePreview deliverable={deliverable} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-4 border border-neutral-800 p-4 text-sm text-neutral-500">
+                No Deliverables have been added to this Project yet.
               </p>
             )}
           </section>
