@@ -282,7 +282,7 @@ function DeliverableContent({ deliverable }) {
 function TaskMethodologyBranch({
   task,
   depth = 0,
-  deliverableLinks = [],
+  deliverablesByTask = {},
 }) {
   const [expanded, setExpanded] = useState(true)
   const hasChildren = task.children.length > 0
@@ -327,14 +327,12 @@ function TaskMethodologyBranch({
             </p>
           )}
 
-          {deliverableLinks
-            .filter((item) => item.section_task_id === task.id)
-            .map((item) => (
-              <DeliverableContent
-                key={item.id}
-                deliverable={item.deliverable}
-              />
-            ))}
+          {(deliverablesByTask[task.id] ?? []).map((deliverable) => (
+            <DeliverableContent
+              key={deliverable.id}
+              deliverable={deliverable}
+            />
+          ))}
         </div>
       </div>
 
@@ -345,7 +343,7 @@ function TaskMethodologyBranch({
               key={child.id}
               task={child}
               depth={depth + 1}
-              deliverableLinks={deliverableLinks}
+              deliverablesByTask={deliverablesByTask}
             />
           ))}
         </div>
@@ -394,7 +392,7 @@ function ProjectDetails() {
   const [events, setEvents] = useState([])
   const [taskTree, setTaskTree] = useState([])
   const [activityByTask, setActivityByTask] = useState({})
-  const [projectDeliverableLinks, setProjectDeliverableLinks] = useState([])
+  const [taskDeliverables, setTaskDeliverables] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [taskError, setTaskError] = useState('')
@@ -410,7 +408,7 @@ function ProjectDetails() {
       setEvents([])
       setTaskTree([])
       setActivityByTask({})
-      setProjectDeliverableLinks([])
+      setTaskDeliverables([])
 
       const { data: projectData, error: projectError } = await supabase
         .from('projects')
@@ -428,37 +426,6 @@ function ProjectDetails() {
       }
 
       setProject(projectData)
-
-      // Load linked Project Description and Methodology Deliverables.
-      const { data: deliverableLinks, error: deliverableLinksError } =
-        await supabase
-          .from('project_deliverable_links')
-          .select(`
-            id,
-            deliverable_id,
-            section_task_id,
-            section_title,
-            is_project_description,
-            sort_order,
-            deliverable:task_deliverables (
-              id,
-              task_id,
-              title,
-              description,
-              content,
-              sort_order
-            )
-          `)
-          .eq('project_id', projectData.id)
-          .order('sort_order', { ascending: true })
-
-      if (!active) return
-
-      if (deliverableLinksError) {
-        setTaskError(deliverableLinksError.message)
-      } else {
-        setProjectDeliverableLinks(deliverableLinks ?? [])
-      }
 
       // Load related academic events.
       const { data: linksData, error: linksError } = await supabase
@@ -557,6 +524,23 @@ function ProjectDetails() {
       }
 
       setTaskTree(buildTaskTree(allTasks))
+
+      if (allTasks.length) {
+        const { data: deliverableData, error: deliverableError } = await supabase
+          .from('task_deliverables')
+          .select('id, task_id, title, description, content, sort_order, created_at')
+          .in('task_id', allTasks.map((task) => task.id))
+          .order('sort_order', { ascending: true })
+
+        if (!active) return
+
+        if (deliverableError) {
+          setTaskError((current) => current || deliverableError.message)
+        } else {
+          setTaskDeliverables(deliverableData ?? [])
+        }
+      }
+
       setLoading(false)
     }
 
@@ -573,6 +557,14 @@ function ProjectDetails() {
     () => collectActivities(taskTree, activityByTask),
     [taskTree, activityByTask],
   )
+
+  const deliverablesByTask = useMemo(() => {
+    return taskDeliverables.reduce((grouped, deliverable) => {
+      if (!grouped[deliverable.task_id]) grouped[deliverable.task_id] = []
+      grouped[deliverable.task_id].push(deliverable)
+      return grouped
+    }, {})
+  }, [taskDeliverables])
 
   if (loading) {
     return (
@@ -670,22 +662,9 @@ function ProjectDetails() {
               About this project
             </h2>
 
-            {projectDeliverableLinks
-              .filter((item) => item.is_project_description)
-              .map((item) => (
-                <DeliverableContent
-                  key={item.id}
-                  deliverable={item.deliverable}
-                />
-              ))}
-
-            {!projectDeliverableLinks.some(
-              (item) => item.is_project_description,
-            ) && (
-              <div className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
-                {project.description || project.summary || 'No detailed description has been added yet.'}
-              </div>
-            )}
+            <div className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
+              {project.description || project.summary || 'No detailed description has been added yet.'}
+            </div>
           </section>
 
           <aside className="space-y-8">
@@ -775,7 +754,7 @@ function ProjectDetails() {
                   <TaskMethodologyBranch
                     key={task.id}
                     task={task}
-                    deliverableLinks={projectDeliverableLinks}
+                    deliverablesByTask={deliverablesByTask}
                   />
                 ))}
               </div>
