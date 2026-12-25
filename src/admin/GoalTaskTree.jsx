@@ -568,6 +568,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     const task = targetTask || statusTarget
     const isReopening = task.status === 'completed'
     const nextStatus = isReopening ? 'pending' : 'completed'
+    const completedAt = isReopening ? null : new Date().toISOString()
 
     setBusyTaskId(task.id)
 
@@ -584,8 +585,6 @@ export default function GoalTaskTree({ goalId, archived = false }) {
         }
 
     try {
-      // Insert the detailed event first. The database trigger added in
-      // migration 0009 recognizes it and skips its generic duplicate event.
       const { data: activityEntry, error: activityError } = await supabase
         .from('task_activity_entries')
         .insert({
@@ -593,7 +592,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           event_type: isReopening ? 'reopened' : 'completed',
           details,
         })
-        .select('id')
+        .select('id, task_id, event_type, details, occurred_at')
         .single()
 
       if (activityError) {
@@ -602,13 +601,11 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
       activityEntryId = activityEntry.id
 
-
-
       const { error: updateError } = await supabase
         .from('tasks')
         .update({
           status: nextStatus,
-          completed_at: isReopening ? null : new Date().toISOString(),
+          completed_at: completedAt,
         })
         .eq('id', task.id)
 
@@ -617,12 +614,41 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           .from('task_activity_entries')
           .delete()
           .eq('id', activityEntryId)
-        activityEntryId = null
 
+        activityEntryId = null
         throw new Error(`Could not update task: ${updateError.message}`)
       }
 
       succeeded = true
+
+      // Update the existing task tree without reloading every task.
+      setTasks((currentTasks) => {
+        const updateTask = (items) =>
+          items.map((item) => ({
+            ...item,
+            ...(item.id === task.id
+              ? { status: nextStatus, completed_at: completedAt }
+              : {}),
+            children: updateTask(item.children ?? []),
+          }))
+
+        return updateTask(currentTasks)
+      })
+
+      // Preserve existing history and add the newly recorded activity.
+      setActivityByTask((current) => {
+        const existingEntries = current[task.id] ?? []
+
+        return {
+          ...current,
+          [task.id]: [activityEntry, ...existingEntries].sort(
+            (a, b) =>
+              new Date(b.occurred_at).getTime() -
+              new Date(a.occurred_at).getTime()
+          ),
+        }
+      })
+
       setStatusTarget(null)
       showToast('success', isReopening ? 'Task reopened.' : 'Task completed.')
     } catch (error) {
@@ -645,10 +671,6 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       )
     } finally {
       setBusyTaskId('')
-    }
-
-    if (succeeded) {
-      await loadTasks()
     }
   }
 
