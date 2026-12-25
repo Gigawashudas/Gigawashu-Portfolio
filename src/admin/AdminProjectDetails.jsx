@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft, CalendarDays, CheckCircle2, Circle,
   ExternalLink, Code2, RefreshCw, FolderKanban,
-  ChevronDown, ChevronRight,
+  ChevronDown, ChevronRight, Pencil, Save, X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
@@ -136,6 +136,9 @@ export default function AdminProjectDetails() {
   const [events, setEvents] = useState([])
   const [taskTree, setTaskTree] = useState([])
   const [loading, setLoading] = useState(true)
+  const [editingDescription, setEditingDescription] = useState(false)
+  const [descriptionDraft, setDescriptionDraft] = useState('')
+  const [savingDescription, setSavingDescription] = useState(false)
 
   const loadProject = useCallback(async () => {
     setLoading(true)
@@ -224,6 +227,28 @@ export default function AdminProjectDetails() {
     setTaskTree(tree)
     setLoading(false)
   }, [projectId, showToast])
+
+  async function saveDescription() {
+    setSavingDescription(true)
+
+    const { data, error } = await supabase
+      .from('projects')
+      .update({ description: descriptionDraft.trim() || null })
+      .eq('id', projectId)
+      .select('description')
+      .single()
+
+    if (error) {
+      showToast('error', error.message)
+      setSavingDescription(false)
+      return
+    }
+
+    setProject((current) => ({ ...current, description: data.description }))
+    setEditingDescription(false)
+    setSavingDescription(false)
+    showToast('success', 'Project description updated.')
+  }
 
   useEffect(() => {
     loadProject()
@@ -322,10 +347,62 @@ export default function AdminProjectDetails() {
       <div className="grid gap-7 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-7">
           <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
-            <h2 className="text-lg font-semibold text-white">Project Description</h2>
-            <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-neutral-400">
-              {project.description || 'No full description has been added yet.'}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-white">Project Description</h2>
+
+              {!editingDescription && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDescriptionDraft(project.description ?? '')
+                    setEditingDescription(true)
+                  }}
+                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white"
+                >
+                  <Pencil size={13} /> Edit Description
+                </button>
+              )}
             </div>
+
+            {editingDescription ? (
+              <div className="mt-4 space-y-3">
+                <textarea
+                  value={descriptionDraft}
+                  onChange={(event) => setDescriptionDraft(event.target.value)}
+                  rows={9}
+                  placeholder="Write the project description..."
+                  className="w-full resize-y border border-neutral-700 bg-[#0b0d0d] p-4 text-sm leading-7 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-neutral-500"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={saveDescription}
+                    disabled={savingDescription}
+                    className="inline-flex items-center gap-2 bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Save size={14} />
+                    {savingDescription ? 'Saving...' : 'Save Description'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingDescription(false)
+                      setDescriptionDraft(project.description ?? '')
+                    }}
+                    disabled={savingDescription}
+                    className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white disabled:opacity-50"
+                  >
+                    <X size={14} /> Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-neutral-400">
+                {project.description || 'No full description has been added yet.'}
+              </div>
+            )}
           </section>
 
           <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
