@@ -251,7 +251,9 @@ export default function AdminProjectDetails() {
     )
   }
 
-  const stats = collectLeafStats(taskTree)
+  // Hide the overall Learning Phase and show only its project-related tasks.
+  const projectTasks = taskTree.flatMap((task) => task.children ?? [])
+  const stats = collectLeafStats(projectTasks)
   const progress = stats.total
     ? Math.round((stats.completed / stats.total) * 100)
     : 0
@@ -347,9 +349,9 @@ export default function AdminProjectDetails() {
               </div>
             </div>
 
-            {taskTree.length ? (
+            {projectTasks.length ? (
               <div className="mt-6 space-y-3">
-                {taskTree.map((task) => (
+                {projectTasks.map((task) => (
                   <TaskNode key={task.id} task={task} />
                 ))}
               </div>
