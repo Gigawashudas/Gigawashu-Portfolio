@@ -197,6 +197,7 @@ export default function Journey() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [expandedGoals, setExpandedGoals] = useState({})
+  const [expandedRoadmaps, setExpandedRoadmaps] = useState({})
   const [expandedTasks, setExpandedTasks] = useState({})
 
   const loadJourney = useCallback(async () => {
@@ -463,62 +464,85 @@ export default function Journey() {
                       </span>
                     </div>
 
-                    <div className="mt-8 border-t border-border pt-7">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
-                            <ListChecks size={14} className="text-accent" />
-                            Learning Roadmap
-                          </p>
-                          <p className="mt-2 text-xs text-text-secondary">
-                            {goal.taskStats.completed} of {goal.taskStats.total} learning tasks completed
-                          </p>
-                        </div>
-                        <span className="text-sm font-semibold tabular-nums text-text-primary">
-                          {goal.taskStats.progress}%
-                        </span>
-                      </div>
-
-                      <div className="mt-4 h-1.5 overflow-hidden bg-border">
-                        <div
-                          className="h-full bg-accent transition-all"
-                          style={{ width: `${goal.taskStats.progress}%` }}
-                        />
-                      </div>
-
-                      {goal.taskTree.length > 0 ? (
-                        <div className="mt-6 space-y-3">
-                          {goal.taskTree.map((task, taskIndex) => (
-                            <div key={task.id}>
-                              <div className="mb-2 flex items-center justify-between gap-3">
-                                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-                                  Phase {String(taskIndex + 1).padStart(2, '0')}
-                                </span>
-                                {task.children.length > 0 && (
-                                  <span className="text-[10px] tabular-nums text-text-muted">
-                                    {getTaskStats([task]).progress}% complete
-                                  </span>
-                                )}
-                              </div>
-                              <RoadmapTask
-                                task={task}
-                                expandedTasks={expandedTasks}
-                                toggleExpanded={(taskId) =>
-                                  setExpandedTasks((current) => ({
-                                    ...current,
-                                    [taskId]: !current[taskId],
-                                  }))
-                                }
-                              />
-                            </div>
-                          ))}
-                        </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedRoadmaps((current) => ({
+                          ...current,
+                          [goal.id]: !current[goal.id],
+                        }))
+                      }
+                      aria-expanded={Boolean(expandedRoadmaps[goal.id])}
+                      className="mt-8 inline-flex items-center gap-2 border-t border-border pt-6 text-xs font-semibold uppercase tracking-[0.13em] text-text-primary transition-colors hover:text-accent"
+                    >
+                      {expandedRoadmaps[goal.id] ? 'Hide Learning Roadmap' : 'View Learning Roadmap'}
+                      {expandedRoadmaps[goal.id] ? (
+                        <ChevronDown size={15} />
                       ) : (
-                        <p className="mt-5 border-l border-border py-2 pl-4 text-sm leading-6 text-text-muted">
-                          No learning tasks have been added to this Goal yet.
-                        </p>
+                        <ArrowUpRight size={15} />
                       )}
-                    </div>
+                    </button>
+
+                    {expandedRoadmaps[goal.id] && (
+                      <>
+                      <div className="mt-8 border-t border-border pt-7">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
+                              <ListChecks size={14} className="text-accent" />
+                              Learning Roadmap
+                            </p>
+                            <p className="mt-2 text-xs text-text-secondary">
+                              {goal.taskStats.completed} of {goal.taskStats.total} learning tasks completed
+                            </p>
+                          </div>
+                          <span className="text-sm font-semibold tabular-nums text-text-primary">
+                            {goal.taskStats.progress}%
+                          </span>
+                        </div>
+  
+                        <div className="mt-4 h-1.5 overflow-hidden bg-border">
+                          <div
+                            className="h-full bg-accent transition-all"
+                            style={{ width: `${goal.taskStats.progress}%` }}
+                          />
+                        </div>
+  
+                        {goal.taskTree.length > 0 ? (
+                          <div className="mt-6 space-y-3">
+                            {goal.taskTree.map((task, taskIndex) => (
+                              <div key={task.id}>
+                                <div className="mb-2 flex items-center justify-between gap-3">
+                                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                                    Phase {String(taskIndex + 1).padStart(2, '0')}
+                                  </span>
+                                  {task.children.length > 0 && (
+                                    <span className="text-[10px] tabular-nums text-text-muted">
+                                      {getTaskStats([task]).progress}% complete
+                                    </span>
+                                  )}
+                                </div>
+                                <RoadmapTask
+                                  task={task}
+                                  expandedTasks={expandedTasks}
+                                  toggleExpanded={(taskId) =>
+                                    setExpandedTasks((current) => ({
+                                      ...current,
+                                      [taskId]: !current[taskId],
+                                    }))
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-5 border-l border-border py-2 pl-4 text-sm leading-6 text-text-muted">
+                            No learning tasks have been added to this Goal yet.
+                          </p>
+                        )}
+                      </div>
+                      </>
+                    )}
 
                     <button
                       type="button"
