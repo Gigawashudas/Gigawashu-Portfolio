@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft, CalendarDays, CheckCircle2, Circle,
   ExternalLink, Code2, RefreshCw, FolderKanban,
+  ChevronDown, ChevronRight,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
@@ -24,31 +25,76 @@ function formatDate(value) {
 }
 
 function TaskNode({ task, depth = 0 }) {
+  const [expanded, setExpanded] = useState(depth < 2)
   const completed = task.status === 'completed'
+  const hasChildren = Boolean(task.children?.length)
 
   return (
-    <div className="space-y-2">
+    <div className="relative">
       <div
-        className="flex items-start gap-3 border border-neutral-800 bg-[#111313] p-4"
-        style={{ marginLeft: `${Math.min(depth, 5) * 16}px` }}
+        className={`group flex items-start gap-3 border bg-[#111313] p-3 transition-colors sm:p-4 ${
+          completed
+            ? 'border-emerald-900/40 hover:border-emerald-700/60'
+            : 'border-neutral-800 hover:border-neutral-600'
+        }`}
       >
-        <div className="mt-0.5 text-neutral-500">
+        <button
+          type="button"
+          onClick={() => hasChildren && setExpanded((value) => !value)}
+          disabled={!hasChildren}
+          aria-expanded={hasChildren ? expanded : undefined}
+          aria-label={`${expanded ? 'Collapse' : 'Expand'} ${task.title}`}
+          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center ${
+            hasChildren
+              ? 'text-neutral-400 transition hover:text-white'
+              : 'cursor-default text-neutral-700'
+          }`}
+        >
+          {hasChildren ? (
+            expanded
+              ? <ChevronDown size={16} />
+              : <ChevronRight size={16} />
+          ) : (
+            <span className="h-1.5 w-1.5 rounded-full bg-neutral-600" />
+          )}
+        </button>
+
+        <div className="mt-0.5 shrink-0">
           {completed
             ? <CheckCircle2 size={17} className="text-emerald-400" />
-            : <Circle size={17} />}
+            : <Circle size={17} className="text-neutral-500" />}
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-neutral-200">{task.title}</p>
-          <p className="mt-1 text-xs capitalize text-neutral-500">
-            {task.status?.replaceAll('_', ' ') ?? 'Unknown'}
+          <p className={`text-sm font-medium ${
+            completed ? 'text-neutral-400' : 'text-neutral-200'
+          }`}>
+            {task.title}
           </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className={`text-[10px] uppercase tracking-wider ${
+              completed ? 'text-emerald-400' : 'text-neutral-500'
+            }`}>
+              {task.status?.replaceAll('_', ' ') ?? 'Unknown'}
+            </span>
+            {hasChildren && (
+              <span className="text-[10px] text-neutral-600">
+                {task.children.length} {task.children.length === 1 ? 'child' : 'children'}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
-      {task.children?.map((child) => (
-        <TaskNode key={child.id} task={child} depth={depth + 1} />
-      ))}
+      {hasChildren && expanded && (
+        <div className="ml-4 border-l border-neutral-700 pl-3 pt-2 sm:ml-6 sm:pl-4">
+          <div className="space-y-2">
+            {task.children.map((child) => (
+              <TaskNode key={child.id} task={child} depth={depth + 1} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
