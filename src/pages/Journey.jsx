@@ -435,7 +435,7 @@ export default function Journey() {
                       )}
                       <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-text-muted">
                         <CalendarDays size={13} />
-                        Started {formatJourneyDate(goal.created_at).split(',')[0]}
+                        Started {formatJourneyDate(goal.created_at)}
                       </span>
                       <span className="text-[10px] uppercase tracking-[0.12em] text-text-muted">
                         {goal.history.length} {goal.history.length === 1 ? 'Milestone' : 'Milestones'} completed
