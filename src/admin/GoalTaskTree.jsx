@@ -635,6 +635,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           throw new Error(`Could not save Summary version: ${summaryVersionError.message}`)
         }
 
+        // Deliverables are optional documentation. Their save failures
+        // must never prevent the Task itself from being completed.
         for (const [index, deliverable] of completionOutcome.deliverables.entries()) {
           if (!deliverable.title.trim()) continue
 
@@ -648,34 +650,56 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
           if (!blocks.length) continue
 
-          const { data: savedDeliverable, error: deliverableError } = await supabase
-            .from('task_deliverables')
-            .insert({
-              task_id: task.id,
-              completion_activity_id: activityEntryId,
-              title: deliverable.title.trim(),
-              content: blocks,
-              sort_order: index,
-            })
-            .select('id, title, description, content')
-            .single()
+          let savedDeliverableId = null
 
-          if (deliverableError) {
-            throw new Error(`Could not save Deliverable: ${deliverableError.message}`)
-          }
+          try {
+            const { data: savedDeliverable, error: deliverableError } = await supabase
+              .from('task_deliverables')
+              .insert({
+                task_id: task.id,
+                completion_activity_id: activityEntryId,
+                title: deliverable.title.trim(),
+                content: blocks,
+                sort_order: index,
+              })
+              .select('id, title, description, content')
+              .single()
 
-          const { error: versionError } = await supabase
-            .from('task_deliverable_versions')
-            .insert({
-              deliverable_id: savedDeliverable.id,
-              version_number: 1,
-              title: savedDeliverable.title,
-              description: savedDeliverable.description,
-              content: savedDeliverable.content,
-            })
+            if (deliverableError) {
+              throw new Error(deliverableError.message)
+            }
 
-          if (versionError) {
-            throw new Error(`Could not save Deliverable version: ${versionError.message}`)
+            savedDeliverableId = savedDeliverable.id
+
+            const { error: versionError } = await supabase
+              .from('task_deliverable_versions')
+              .insert({
+                deliverable_id: savedDeliverable.id,
+                version_number: 1,
+                title: savedDeliverable.title,
+                description: savedDeliverable.description,
+                content: savedDeliverable.content,
+              })
+
+            if (versionError) {
+              throw new Error(versionError.message)
+            }
+          } catch (deliverableSaveError) {
+            // Avoid leaving a Deliverable without its initial version.
+            if (savedDeliverableId) {
+              await supabase
+                .from('task_deliverables')
+                .delete()
+                .eq('id', savedDeliverableId)
+            }
+
+            console.error('Optional Deliverable could not be saved:', deliverableSaveError)
+            showToast(
+              'error',
+              `Task completion will continue, but a Deliverable could not be saved: ${
+                deliverableSaveError?.message || 'Unknown error'
+              }`
+            )
           }
         }
       }
@@ -923,7 +947,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <label className="block text-xs font-medium text-neutral-300">
-                        Deliverables
+                        Deliverables <span className="text-neutral-600">(optional)</span>
                       </label>
                       <p className="mt-1 text-[11px] text-neutral-600">
                         Add independent outputs with multiple content blocks.
