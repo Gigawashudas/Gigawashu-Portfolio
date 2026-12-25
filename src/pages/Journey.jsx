@@ -45,7 +45,7 @@ export default function Journey() {
       ] = await Promise.all([
         supabase
           .from('goals')
-          .select('id, title, description')
+          .select('id, title, description, status, created_at')
           .eq('is_public', true)
           .is('archived_at', null),
 
@@ -84,12 +84,12 @@ export default function Journey() {
 
         return { ...goal, history }
       })
-      .filter((goal) => goal.history.length > 0)
-      .sort(
-        (a, b) =>
-          new Date(b.history[0].completed_at).getTime() -
-          new Date(a.history[0].completed_at).getTime(),
-      )
+      .sort((a, b) => {
+        const aDate = a.history[0]?.completed_at ?? a.created_at
+        const bDate = b.history[0]?.completed_at ?? b.created_at
+
+        return new Date(bDate).getTime() - new Date(aDate).getTime()
+      })
   }, [goals, entries])
 
   const totalCompletions = groupedHistory.reduce(
@@ -134,10 +134,10 @@ export default function Journey() {
       <section className="mb-14 grid grid-cols-2 border-y border-border sm:mb-16">
         <div className="py-6 pr-5 sm:py-8">
           <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-text-muted sm:text-xs">
-            Goals with progress
+            Published goals
           </p>
           <p className="mt-3 text-4xl font-normal tracking-tight text-text-primary tabular-nums sm:text-5xl">
-            {String(groupedHistory.length).padStart(2, '0')}
+            {String(goals.length).padStart(2, '0')}
           </p>
         </div>
 
@@ -174,7 +174,7 @@ export default function Journey() {
             Try again
           </button>
         </div>
-      ) : groupedHistory.length === 0 ? (
+      ) : goals.length === 0 ? (
         <div className="border-y border-border py-16 sm:py-20">
           <CalendarDays size={22} className="mb-6 text-text-muted" />
           <h2 className="text-2xl font-normal tracking-tight text-text-primary sm:text-3xl">
@@ -240,35 +240,41 @@ export default function Journey() {
                 {expanded && (
                   <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 pb-8 sm:grid-cols-[60px_minmax(0,1fr)] sm:gap-6 sm:pb-10">
                     <div />
-                    <ol className="border-l border-border">
-                      {goal.history.map((entry, index) => (
-                        <li
-                          key={entry.id}
-                          className="relative pb-8 pl-5 last:pb-0 sm:pl-7"
-                        >
-                          <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 bg-accent" />
+                    {goal.history.length > 0 ? (
+                      <ol className="border-l border-border">
+                        {goal.history.map((entry, index) => (
+                          <li
+                            key={entry.id}
+                            className="relative pb-8 pl-5 last:pb-0 sm:pl-7"
+                          >
+                            <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 bg-accent" />
 
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-                              <CheckCircle2 size={13} />
-                              Completed
-                            </span>
-                            <span className="text-[10px] uppercase tracking-wider text-text-muted">
-                              Record {String(index + 1).padStart(2, '0')}
-                            </span>
-                          </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                              <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+                                <CheckCircle2 size={13} />
+                                Completed
+                              </span>
+                              <span className="text-[10px] uppercase tracking-wider text-text-muted">
+                                Record {String(index + 1).padStart(2, '0')}
+                              </span>
+                            </div>
 
-                          <h3 className="mt-3 break-words text-base font-medium leading-6 text-text-primary sm:text-lg">
-                            {entry.task_title_snapshot || 'Completed task'}
-                          </h3>
+                            <h3 className="mt-3 break-words text-base font-medium leading-6 text-text-primary sm:text-lg">
+                              {entry.task_title_snapshot || 'Completed task'}
+                            </h3>
 
-                          <p className="mt-3 inline-flex flex-wrap items-center gap-2 text-xs leading-5 text-text-muted">
-                            <Clock3 size={13} />
-                            {formatJourneyDate(entry.completed_at)}
-                          </p>
-                        </li>
-                      ))}
-                    </ol>
+                            <p className="mt-3 inline-flex flex-wrap items-center gap-2 text-xs leading-5 text-text-muted">
+                              <Clock3 size={13} />
+                              {formatJourneyDate(entry.completed_at)}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="border-l border-border py-2 pl-5 text-sm text-text-muted sm:pl-7">
+                        No completed milestones yet. Progress will appear here as tasks are completed.
+                      </p>
+                    )}
                   </div>
                 )}
               </section>

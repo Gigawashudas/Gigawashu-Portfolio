@@ -31,7 +31,7 @@ function formatGoalDate(value) {
 const emptyForm = {
   title: '',
   description: '',
-  status: 'not_started',
+  status: 'active',
   is_public: true,
 }
 
@@ -120,21 +120,27 @@ function GoalForm({ initialValue, onSave, onClose, saving }) {
             />
           </div>
 
-          <div>
-            <label htmlFor="goal-status" className="mb-2 block text-sm text-neutral-300">
-              Status
-            </label>
-            <select
-              id="goal-status"
-              value={form.status}
-              onChange={(event) => update('status', event.target.value)}
-              className="w-full border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
-            >
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
+          {initialValue?.id ? (
+            <div>
+              <label htmlFor="goal-status" className="mb-2 block text-sm text-neutral-300">
+                Status
+              </label>
+              <select
+                id="goal-status"
+                value={form.status}
+                onChange={(event) => update('status', event.target.value)}
+                className="w-full border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
+              >
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <p className="border border-neutral-800 px-4 py-3 text-sm text-neutral-400">
+              New goals automatically start as <span className="font-medium text-red-400">Active</span>.
+            </p>
+          )}
 
           <label className="flex cursor-pointer items-center justify-between gap-4 border border-neutral-800 p-4">
             <div className="flex items-center gap-3">
@@ -263,7 +269,7 @@ export default function AdminGoals() {
     setSaving(true)
     const result = editingGoal?.id
       ? await supabase.from('goals').update(form).eq('id', editingGoal.id)
-      : await supabase.from('goals').insert(form)
+      : await supabase.from('goals').insert({ ...form, status: 'active' })
 
     if (result.error) {
       showToast('error', result.error.message)
