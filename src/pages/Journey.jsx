@@ -330,28 +330,6 @@ export default function Journey() {
 
   return (
     <main className={pageClass}>
-      <header className="mb-12 border-b border-border pb-10 sm:mb-16 sm:pb-12">
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-text-muted">
-            Career Journey / 2026
-          </p>
-          <span className="border border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-text-secondary">
-            {String(journeyGoals.filter((goal) => goal.status === 'active').length).padStart(2, '0')} Active Goals
-          </span>
-        </div>
-
-        <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-text-primary sm:text-7xl md:text-8xl">
-          The path
-          <br />
-          <span className="text-accent">I'm building.</span>
-        </h1>
-
-        <p className="mt-7 max-w-xl text-sm leading-7 text-text-secondary md:text-base">
-          A record of ambitions, consistent effort, and milestones along the way.
-          Every goal represents a direction; every completed task marks progress.
-        </p>
-      </header>
-
       <section className="mb-14 grid grid-cols-2 border-y border-border sm:mb-16">
         <div className="py-6 pr-5 sm:py-8">
           <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted sm:text-xs">
