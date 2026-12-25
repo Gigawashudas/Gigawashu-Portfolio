@@ -85,6 +85,12 @@ function TaskNode({ task, depth = 0 }) {
           </div>
         </div>
 
+        <Link
+          to={`/admin/tasks/${task.id}`}
+          className="mt-0.5 shrink-0 text-xs text-red-400 transition hover:text-red-300"
+        >
+          Details
+        </Link>
       </div>
 
       {hasChildren && expanded && (

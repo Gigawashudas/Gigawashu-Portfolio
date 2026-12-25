@@ -44,7 +44,14 @@ export default function AdminTaskDetails() {
         .select('id, event_type, details, occurred_at')
         .eq('task_id', taskId)
         .order('occurred_at', { ascending: false }),
-      supabase.from('goals').select('id, title').eq('id', goalId).maybeSingle(),
+      goalId
+        ? supabase.from('goals').select('id, title').eq('id', goalId).maybeSingle()
+        : supabase
+            .from('task_goals')
+            .select('goal_id')
+            .eq('task_id', taskId)
+            .limit(1)
+            .maybeSingle(),
     ])
 
     if (taskError) showToast('error', taskError.message)
@@ -54,7 +61,19 @@ export default function AdminTaskDetails() {
     else setActivity(activityData ?? [])
 
     if (goalError) showToast('error', goalError.message)
-    else setGoal(goalData)
+    else if (goalId) setGoal(goalData)
+    else if (goalData?.goal_id) {
+      const { data: linkedGoal, error: linkedGoalError } = await supabase
+        .from('goals')
+        .select('id, title')
+        .eq('id', goalData.goal_id)
+        .maybeSingle()
+
+      if (linkedGoalError) showToast('error', linkedGoalError.message)
+      setGoal(linkedGoal)
+    } else {
+      setGoal(null)
+    }
 
     if (taskData) {
       const { data: childData, error: childError } = await supabase
@@ -82,8 +101,8 @@ export default function AdminTaskDetails() {
     )
   }
 
-  if (!task || !goal) {
-    return <div className="p-6 text-sm text-neutral-400">Task or Goal not found.</div>
+  if (!task) {
+    return <div className="p-6 text-sm text-neutral-400">Task not found.</div>
   }
 
   const completionCount = activity.filter((item) => item.event_type === 'completed').length
@@ -92,10 +111,10 @@ export default function AdminTaskDetails() {
   return (
     <section className="space-y-6">
       <Link
-        to={`/admin/goals/${goalId}`}
+        to={goal ? `/admin/goals/${goal.id}` : '/admin/projects'}
         className="inline-flex items-center gap-2 text-sm text-neutral-400 transition hover:text-white"
       >
-        <ArrowLeft size={16} /> Back to {goal.title}
+        <ArrowLeft size={16} /> {goal ? `Back to ${goal.title}` : 'Back to Projects'}
       </Link>
 
       <header className="border border-neutral-800 bg-[#111313] p-6 md:p-8">
@@ -152,7 +171,7 @@ export default function AdminTaskDetails() {
             {children.map((child) => (
               <li key={child.id} className="flex items-center justify-between gap-3 border-b border-neutral-800 pb-3">
                 <Link
-                  to={`/admin/goals/${goalId}/tasks/${child.id}`}
+                  to={goal ? `/admin/goals/${goal.id}/tasks/${child.id}` : `/admin/tasks/${child.id}`}
                   className="text-sm text-neutral-300 transition hover:text-red-400"
                 >
                   {child.title}
