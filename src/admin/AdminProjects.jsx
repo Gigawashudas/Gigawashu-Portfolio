@@ -3,6 +3,7 @@ import {
   Plus, Search, Pencil, Trash2, X, Eye, EyeOff,
   ExternalLink, Code2, FolderKanban, RefreshCw,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
 
@@ -386,6 +387,13 @@ export default function AdminProjects() {
                   <p className="mt-3 text-xs text-neutral-600">{relatedCount} related event{relatedCount === 1 ? '' : 's'} · /projects/{project.slug}</p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2">
+                  <Link
+                    to={`/admin/projects/${project.id}`}
+                    className="inline-flex items-center gap-2 border border-neutral-800 px-3 py-2.5 text-xs font-medium text-neutral-300 transition hover:border-red-500/50 hover:text-white"
+                  >
+                    <Eye size={15} />
+                    Details
+                  </Link>
                   {project.repository_url && <a href={project.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository" className="border border-neutral-800 p-2.5 text-neutral-400 hover:text-white"><Code2 size={16} /></a>}
                   {project.live_url && <a href={project.live_url} target="_blank" rel="noreferrer" aria-label="Open live project" className="border border-neutral-800 p-2.5 text-neutral-400 hover:text-white"><ExternalLink size={16} /></a>}
                   <button onClick={() => openEdit(project)} aria-label="Edit project" className="border border-neutral-800 p-2.5 text-neutral-400 hover:text-white"><Pencil size={16} /></button>
