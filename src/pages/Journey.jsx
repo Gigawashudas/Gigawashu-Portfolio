@@ -445,10 +445,28 @@ export default function Journey() {
                     <button
                       type="button"
                       onClick={() =>
-                        setExpandedRoadmaps((current) => ({
-                          ...current,
-                          [goal.id]: !current[goal.id],
-                        }))
+                        setExpandedRoadmaps((current) => {
+                          const nextExpanded = !current[goal.id]
+
+                          if (!nextExpanded) {
+                            setExpandedTasks((tasks) => {
+                              const nextTasks = { ...tasks }
+                              goal.taskTree.forEach((task) => {
+                                const resetTree = (node) => {
+                                  delete nextTasks[node.id]
+                                  node.children.forEach(resetTree)
+                                }
+                                resetTree(task)
+                              })
+                              return nextTasks
+                            })
+                          }
+
+                          return {
+                            ...current,
+                            [goal.id]: nextExpanded,
+                          }
+                        })
                       }
                       aria-expanded={Boolean(expandedRoadmaps[goal.id])}
                       className="mt-8 flex w-full items-center justify-between gap-4 border border-border bg-background/70 px-5 py-4 text-left transition-all hover:border-accent/60 hover:bg-accent/5 group"
