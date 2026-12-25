@@ -450,23 +450,33 @@ export default function Journey() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedRoadmaps((current) => {
-                          const nextExpanded = !current[goal.id]
+                      onClick={() => {
+                        const nextExpanded = !expandedRoadmaps[goal.id]
 
-                          if (!nextExpanded) {
-                            setExpandedTasks((tasks) => {
-                              const nextTasks = { ...tasks }
-                              goal.taskTree.forEach((task) => {
-                                const resetTree = (node) => {
-                                  delete nextTasks[node.id]
-                                  node.children.forEach(resetTree)
-                                }
-                                resetTree(task)
+                        if (!nextExpanded) {
+                          setExpandedTasks((current) => {
+                            const nextTasks = { ...current }
+
+                            const resetTree = (node, taskKey) => {
+                              delete nextTasks[taskKey]
+                              node.children.forEach((child, index) => {
+                                resetTree(child, `${taskKey}.${index}`)
                               })
-                              return nextTasks
+                            }
+
+                            goal.taskTree.forEach((task, index) => {
+                              resetTree(task, `${goal.id}.${index}`)
                             })
-                          }
+
+                            return nextTasks
+                          })
+                        }
+
+                        setExpandedRoadmaps((current) => ({
+                          ...current,
+                          [goal.id]: nextExpanded,
+                        }))
+                      }}
 
                           return {
                             ...current,
