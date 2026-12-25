@@ -339,19 +339,65 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       return
     }
 
-    const taskIds = (links ?? []).map((link) => link.task_id)
+    const rootTaskIds = (links ?? []).map((link) => link.task_id)
 
-    if (!taskIds.length) {
+    if (!rootTaskIds.length) {
       setTasks([])
       setActivityByTask({})
       setLoading(false)
       return
     }
 
+    // Load the Goal's directly linked tasks first.
+    const { data: rootTasks, error: rootError } = await supabase
+      .from('tasks')
+      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
+      .in('id', rootTaskIds)
+      .order('sort_order', { ascending: true })
+
+    if (rootError) {
+      showToast('error', rootError.message)
+      setLoading(false)
+      return
+    }
+
+    // Recursively load every descendant using parent_task_id.
+    const allTasks = [...(rootTasks ?? [])]
+    const loadedIds = new Set(allTasks.map((task) => task.id))
+    let parentIds = allTasks.map((task) => task.id)
+
+    while (parentIds.length) {
+      const { data: children, error: childrenError } = await supabase
+        .from('tasks')
+        .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
+        .in('parent_task_id', parentIds)
+        .order('sort_order', { ascending: true })
+
+      if (childrenError) {
+        showToast('error', `Could not load nested tasks: ${childrenError.message}`)
+        setLoading(false)
+        return
+      }
+
+      const newChildren = (children ?? []).filter(
+        (task) => !loadedIds.has(task.id),
+      )
+
+      for (const task of newChildren) {
+        loadedIds.add(task.id)
+        allTasks.push(task)
+      }
+
+      parentIds = newChildren.map((task) => task.id)
+    }
+
+    // Load activity history for root tasks and all descendants.
+    const allTaskIds = allTasks.map((task) => task.id)
+
     const { data: activityData, error: activityError } = await supabase
       .from('task_activity_entries')
       .select('id, task_id, event_type, details, occurred_at')
-      .in('task_id', taskIds)
+      .in('task_id', allTaskIds)
       .order('occurred_at', { ascending: false })
 
     if (activityError) {
@@ -365,18 +411,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
       setActivityByTask(grouped)
     }
 
-    const { data, error: taskError } = await supabase
-      .from('tasks')
-      .select('id, title, description, parent_task_id, status, sort_order, completed_at, created_at, updated_at')
-      .in('id', taskIds)
-      .order('sort_order', { ascending: true })
-
-    if (taskError) {
-      showToast('error', taskError.message)
-    } else {
-      setTasks(data ?? [])
-    }
-
+    setTasks(allTasks)
     setLoading(false)
   }, [goalId])
 
