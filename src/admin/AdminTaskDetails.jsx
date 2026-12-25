@@ -692,6 +692,7 @@ export default function AdminTaskDetails() {
       { data: goalData, error: goalError },
       { data: summaryData, error: summaryError },
       { data: deliverableData, error: deliverableError },
+      { data: childData, error: childError },
     ] = await Promise.all([
       supabase.from('tasks').select('*').eq('id', taskId).maybeSingle(),
       supabase
@@ -711,6 +712,11 @@ export default function AdminTaskDetails() {
         .from('task_deliverables')
         .select('*')
         .eq('task_id', taskId)
+        .order('sort_order', { ascending: true }),
+      supabase
+        .from('tasks')
+        .select('id, title, status')
+        .eq('parent_task_id', taskId)
         .order('sort_order', { ascending: true }),
     ])
 
@@ -740,39 +746,61 @@ export default function AdminTaskDetails() {
       setGoal(null)
     }
 
-    if (taskData) {
-      const { data: childData, error: childError } = await supabase
-        .from('tasks')
-        .select('id, title, status')
-        .eq('parent_task_id', taskId)
-        .order('sort_order', { ascending: true })
+    if (childError) showToast('error', childError.message)
+    else setChildren(childData ?? [])
 
-      if (childError) showToast('error', childError.message)
-      else setChildren(childData ?? [])
-    }
+    // Fetch all summary and deliverable versions in two batch queries.
+    const summaryIds = (summaryData ?? []).map((item) => item.id)
+    const deliverableIds = (deliverableData ?? []).map((item) => item.id)
 
     const summaryVersionMap = {}
-    for (const summary of summaryData ?? []) {
-      const { data, error } = await supabase
-        .from('task_completion_summary_versions')
-        .select('*')
-        .eq('summary_id', summary.id)
-        .order('version_number', { ascending: false })
-      if (error) showToast('error', error.message)
-      summaryVersionMap[summary.id] = data ?? []
-    }
-    setSummaryVersions(summaryVersionMap)
-
     const deliverableVersionMap = {}
-    for (const item of deliverableData ?? []) {
-      const { data, error } = await supabase
-        .from('task_deliverable_versions')
-        .select('*')
-        .eq('deliverable_id', item.id)
-        .order('version_number', { ascending: false })
-      if (error) showToast('error', error.message)
-      deliverableVersionMap[item.id] = data ?? []
+
+    for (const id of summaryIds) summaryVersionMap[id] = []
+    for (const id of deliverableIds) deliverableVersionMap[id] = []
+
+    const versionQueries = await Promise.all([
+      summaryIds.length
+        ? supabase
+            .from('task_completion_summary_versions')
+            .select('*')
+            .in('summary_id', summaryIds)
+            .order('version_number', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+      deliverableIds.length
+        ? supabase
+            .from('task_deliverable_versions')
+            .select('*')
+            .in('deliverable_id', deliverableIds)
+            .order('version_number', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+    ])
+
+    const [summaryVersionsResult, deliverableVersionsResult] = versionQueries
+
+    if (summaryVersionsResult.error) {
+      showToast('error', summaryVersionsResult.error.message)
+    } else {
+      for (const version of summaryVersionsResult.data ?? []) {
+        if (!summaryVersionMap[version.summary_id]) {
+          summaryVersionMap[version.summary_id] = []
+        }
+        summaryVersionMap[version.summary_id].push(version)
+      }
     }
+
+    if (deliverableVersionsResult.error) {
+      showToast('error', deliverableVersionsResult.error.message)
+    } else {
+      for (const version of deliverableVersionsResult.data ?? []) {
+        if (!deliverableVersionMap[version.deliverable_id]) {
+          deliverableVersionMap[version.deliverable_id] = []
+        }
+        deliverableVersionMap[version.deliverable_id].push(version)
+      }
+    }
+
+    setSummaryVersions(summaryVersionMap)
     setDeliverableVersions(deliverableVersionMap)
 
     setLoading(false)
