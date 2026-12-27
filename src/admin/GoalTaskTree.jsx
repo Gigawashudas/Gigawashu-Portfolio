@@ -10,6 +10,7 @@ import {
   Check,
   Circle,
   X,
+  GripVertical,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
@@ -167,6 +168,7 @@ function formatDhakaDate(value) {
 function TaskBranch({
   task,
   goalId,
+  archived = false,
   depth = 0,
   onAddChild,
   onEdit,
@@ -175,6 +177,12 @@ function TaskBranch({
   busyTaskId,
   activityEntries = [],
   activityByTask = {},
+  onTaskDragStart,
+  onTaskDragOver,
+  onTaskDrop,
+  onTaskDragEnd,
+  draggedTaskId,
+  dragOverTaskId,
 }) {
   const [expanded, setExpanded] = useState(true)
   const navigate = useNavigate()
@@ -188,7 +196,18 @@ function TaskBranch({
   return (
     <div className="relative">
       <article
-        className="border border-neutral-800 bg-[#111313] transition hover:border-neutral-700"
+        draggable={!archived && !busyTaskId && Boolean(task.parent_task_id)}
+        onDragStart={(event) => onTaskDragStart(event, task)}
+        onDragEnd={onTaskDragEnd}
+        onDragOver={(event) => onTaskDragOver(event, task)}
+        onDrop={(event) => onTaskDrop(event, task)}
+        className={`border bg-[#111313] transition ${
+          draggedTaskId === task.id ? 'cursor-grabbing opacity-50' : ''
+        } ${
+          dragOverTaskId === task.id
+            ? 'border-red-500 ring-1 ring-red-500/30'
+            : 'border-neutral-800 hover:border-neutral-700'
+        }`}
         style={{ marginLeft: `${Math.min(depth, 5) * 18}px` }}
       >
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -275,6 +294,22 @@ function TaskBranch({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-1 pl-8 sm:pl-0">
+            {task.parent_task_id && (
+              <button
+                type="button"
+                disabled={archived || Boolean(busyTaskId)}
+                title="Drag to reorder this subtask"
+                aria-label={`Reorder ${task.title}`}
+                className={`border border-neutral-800 p-2 text-neutral-500 transition hover:border-neutral-600 hover:text-white ${
+                  draggedTaskId === task.id
+                    ? 'cursor-grabbing opacity-40'
+                    : 'cursor-grab'
+                } disabled:cursor-not-allowed disabled:opacity-30`}
+              >
+                <GripVertical size={14} />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => navigate(`/admin/goals/${goalId}/tasks/${task.id}`)}
@@ -325,6 +360,7 @@ function TaskBranch({
               key={child.id}
               task={child}
               goalId={goalId}
+              archived={archived}
               depth={depth + 1}
               onAddChild={onAddChild}
               onEdit={onEdit}
@@ -333,6 +369,12 @@ function TaskBranch({
               busyTaskId={busyTaskId}
               activityEntries={activityByTask[child.id] ?? []}
               activityByTask={activityByTask}
+              onTaskDragStart={onTaskDragStart}
+              onTaskDragOver={onTaskDragOver}
+              onTaskDrop={onTaskDrop}
+              onTaskDragEnd={onTaskDragEnd}
+              draggedTaskId={draggedTaskId}
+              dragOverTaskId={dragOverTaskId}
             />
           ))}
         </div>
@@ -344,6 +386,9 @@ function TaskBranch({
 export default function GoalTaskTree({ goalId, archived = false }) {
   const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
+  const [draggedTaskId, setDraggedTaskId] = useState(null)
+  const [dragOverTaskId, setDragOverTaskId] = useState(null)
+  const [reorderingTasks, setReorderingTasks] = useState(false)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -481,6 +526,145 @@ export default function GoalTaskTree({ goalId, archived = false }) {
   const progress = stats.total
     ? Math.round((stats.completed / stats.total) * 100)
     : 0
+
+  function handleTaskDragStart(event, task) {
+    if (archived || reorderingTasks || !task.parent_task_id) {
+      event.preventDefault()
+      return
+    }
+
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', task.id)
+    setDraggedTaskId(task.id)
+  }
+
+  function handleTaskDragOver(event, targetTask) {
+    if (archived || reorderingTasks || !draggedTaskId) return
+
+    const draggedTask = tasks.find((task) => task.id === draggedTaskId)
+
+    // Only allow reordering among subtasks with the same parent.
+    if (
+      !draggedTask ||
+      !draggedTask.parent_task_id ||
+      draggedTask.parent_task_id !== targetTask.parent_task_id ||
+      draggedTask.id === targetTask.id
+    ) {
+      return
+    }
+
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setDragOverTaskId(targetTask.id)
+  }
+
+  async function handleTaskDrop(event, targetTask) {
+    event.preventDefault()
+
+    const draggedId =
+      event.dataTransfer.getData('text/plain') || draggedTaskId
+
+    setDragOverTaskId(null)
+
+    if (archived || reorderingTasks || !draggedId) {
+      setDraggedTaskId(null)
+      return
+    }
+
+    const draggedTask = tasks.find((task) => task.id === draggedId)
+
+    if (
+      !draggedTask ||
+      !draggedTask.parent_task_id ||
+      draggedTask.parent_task_id !== targetTask.parent_task_id ||
+      draggedTask.id === targetTask.id
+    ) {
+      setDraggedTaskId(null)
+      return
+    }
+
+    const previousSiblings = tasks
+      .filter(
+        (task) => task.parent_task_id === draggedTask.parent_task_id,
+      )
+      .sort((a, b) => a.sort_order - b.sort_order)
+
+    const reorderedSiblings = [...previousSiblings]
+    const fromIndex = reorderedSiblings.findIndex(
+      (task) => task.id === draggedId,
+    )
+    const toIndex = reorderedSiblings.findIndex(
+      (task) => task.id === targetTask.id,
+    )
+
+    if (fromIndex < 0 || toIndex < 0) {
+      setDraggedTaskId(null)
+      return
+    }
+
+    const [movedTask] = reorderedSiblings.splice(fromIndex, 1)
+    reorderedSiblings.splice(toIndex, 0, movedTask)
+
+    const updates = reorderedSiblings.map((task, index) => ({
+      id: task.id,
+      previousSortOrder: task.sort_order,
+      nextSortOrder: index + 1,
+    }))
+
+    setReorderingTasks(true)
+
+    const results = await Promise.all(
+      updates.map(({ id, nextSortOrder }) =>
+        supabase
+          .from('tasks')
+          .update({ sort_order: nextSortOrder })
+          .eq('id', id),
+      ),
+    )
+
+    const failedUpdate = results.find((result) => result.error)
+
+    if (failedUpdate) {
+      // Attempt to restore the previous database order if a write failed.
+      await Promise.all(
+        updates.map(({ id, previousSortOrder }) =>
+          supabase
+            .from('tasks')
+            .update({ sort_order: previousSortOrder })
+            .eq('id', id),
+        ),
+      )
+
+      showToast(
+        'error',
+        `Could not reorder subtasks: ${failedUpdate.error.message}`,
+      )
+      await loadTasks()
+    } else {
+      const nextOrderById = new Map(
+        updates.map(({ id, nextSortOrder }) => [id, nextSortOrder]),
+      )
+
+      setTasks((currentTasks) =>
+        currentTasks.map((task) =>
+          nextOrderById.has(task.id)
+            ? { ...task, sort_order: nextOrderById.get(task.id) }
+            : task,
+        ),
+      )
+
+      showToast('success', 'Subtask order updated.')
+    }
+
+    setDraggedTaskId(null)
+    setDragOverTaskId(null)
+    setReorderingTasks(false)
+  }
+
+  function handleTaskDragEnd() {
+    setDraggedTaskId(null)
+    setDragOverTaskId(null)
+  }
 
   function openCreateForm(parent = null) {
     if (archived) return
@@ -779,6 +963,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 key={task.id}
                 task={task}
                 goalId={goalId}
+                archived={archived}
                 onAddChild={openCreateForm}
                 onEdit={openEditForm}
                 onDelete={deleteTask}
@@ -786,6 +971,12 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 busyTaskId={busyTaskId}
                 activityEntries={activityByTask[task.id] ?? []}
                 activityByTask={activityByTask}
+                onTaskDragStart={handleTaskDragStart}
+                onTaskDragOver={handleTaskDragOver}
+                onTaskDrop={handleTaskDrop}
+                onTaskDragEnd={handleTaskDragEnd}
+                draggedTaskId={draggedTaskId}
+                dragOverTaskId={dragOverTaskId}
               />
             ))}
           </div>
