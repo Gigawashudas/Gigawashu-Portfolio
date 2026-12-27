@@ -12,10 +12,7 @@ import {
   EyeOff,
   Target,
   RefreshCw,
-  ChevronDown,
-  ChevronRight,
 } from 'lucide-react'
-import GoalTaskTree from './GoalTaskTree.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
 
@@ -196,10 +193,7 @@ export default function AdminGoals() {
   const [filter, setFilter] = useState('all')
   const [editingGoal, setEditingGoal] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
-  const [expandedGoals, setExpandedGoals] = useState({})
-  const [goalDetailsOpen, setGoalDetailsOpen] = useState({})
-  const [goalActivity, setGoalActivity] = useState({})
-  const [goalActivityLoading, setGoalActivityLoading] = useState({})
+const [goalDetailsOpen, setGoalDetailsOpen] = useState({})
 
   function toggleGoalExpanded(goalId) {
     setExpandedGoals((current) => ({
@@ -433,14 +427,9 @@ export default function AdminGoals() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => toggleGoalExpanded(goal.id)}
-                        aria-expanded={Boolean(expandedGoals[goal.id])}
-                        aria-label={`${expandedGoals[goal.id] ? 'Collapse' : 'Expand'} ${goal.title}`}
-                        className="inline-flex items-center gap-2 text-left text-lg font-semibold transition hover:text-red-400"
+                        onClick={() => toggleGoalDetails(goal.id)}
+                        className="text-left text-lg font-semibold transition hover:text-red-400"
                       >
-                        {expandedGoals[goal.id]
-                          ? <ChevronDown size={17} className="shrink-0 text-red-400" />
-                          : <ChevronRight size={17} className="shrink-0 text-neutral-500" />}
                         {goal.title}
                       </button>
 
@@ -476,15 +465,6 @@ export default function AdminGoals() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleGoalDetails(goal.id)}
-                      aria-expanded={Boolean(goalDetailsOpen[goal.id])}
-                      className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2.5 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white"
-                    >
-                      {goalDetailsOpen[goal.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      Details
-                    </button>
 
                     <button
                       type="button"
@@ -515,67 +495,6 @@ export default function AdminGoals() {
                     </button>
                   </div>
                 </div>
-
-                {goalDetailsOpen[goal.id] && (
-                  <section className="mt-5 border-t border-neutral-800 pt-5">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
-                      Goal Details & Activity
-                    </h4>
-
-                    <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                      <div>
-                        <p className="text-neutral-600">Created</p>
-                        <p className="mt-1 text-neutral-300">{formatGoalDate(goal.created_at)}</p>
-                      </div>
-                      <div>
-                        <p className="text-neutral-600">Last updated</p>
-                        <p className="mt-1 text-neutral-300">{formatGoalDate(goal.updated_at)}</p>
-                      </div>
-                      <div>
-                        <p className="text-neutral-600">Completed</p>
-                        <p className="mt-1 text-neutral-300">{formatGoalDate(goal.completed_at)}</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 border-t border-neutral-800 pt-4">
-                      <p className="text-xs font-medium text-neutral-400">Permanent activity history</p>
-                      {goalActivityLoading[goal.id] ? (
-                        <p className="mt-3 text-xs text-neutral-500">Loading activity...</p>
-                      ) : (goalActivity[goal.id] ?? []).length === 0 ? (
-                        <p className="mt-3 text-xs text-neutral-600">No activity recorded yet.</p>
-                      ) : (
-                        <ol className="mt-3 space-y-3">
-                          {(goalActivity[goal.id] ?? []).map((entry) => (
-                            <li key={entry.id} className="flex gap-3 text-xs">
-                              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
-                              <div>
-                                <p className="text-neutral-300">
-                                  {({
-                                    created: 'Goal created',
-                                    updated: 'Goal details updated',
-                                    completed: 'Goal completed',
-                                    reopened: 'Goal reopened',
-                                    status_changed: 'Goal status changed',
-                                  })[entry.event_type] ?? entry.event_type}
-                                </p>
-                                <p className="mt-1 text-neutral-600">
-                                  {formatGoalDate(entry.occurred_at)}
-                                </p>
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  </section>
-                )}
-
-                {expandedGoals[goal.id] && (
-                  <GoalTaskTree
-                    goalId={goal.id}
-                    archived={Boolean(goal.archived_at)}
-                  />
-                )}
               </article>
             ))}
           </div>

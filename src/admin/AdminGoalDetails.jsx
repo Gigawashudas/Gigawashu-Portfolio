@@ -3,6 +3,7 @@ import { ArrowLeft, RefreshCw, Target } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
+import GoalTaskTree from './GoalTaskTree.jsx'
 
 function formatDate(value) {
   if (!value) return 'Not recorded'
@@ -99,6 +100,20 @@ export default function AdminGoalDetails() {
           </span>
         </div>
       </header>
+
+      <section className="border border-neutral-800 bg-[#111313] p-6">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold text-neutral-200">Tasks & Subtasks</h2>
+          <p className="mt-1 text-sm text-neutral-500">
+            Manage this goal's tasks, subtasks and progress.
+          </p>
+        </div>
+        <GoalTaskTree
+          goalId={goal.id}
+          archived={Boolean(goal.archived_at)}
+        />
+      </section>
+
 
       <section className="border border-neutral-800 bg-[#111313] p-6">
         <h2 className="text-sm font-semibold text-neutral-200">Goal Timeline</h2>
