@@ -10,15 +10,16 @@ import {
   Check,
   Circle,
   X,
-  GripVertical,
+  ListOrdered,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
 
-function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [], showProjectSelector = false }) {
+function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [], showProjectSelector = false, nextSortOrder = 1 }) {
   const [taskTitle, setTaskTitle] = useState(initialValue?.title ?? '')
   const [description, setDescription] = useState(initialValue?.description ?? '')
   const [projectId, setProjectId] = useState(initialValue?.project_id ?? '')
+  const [sortOrder, setSortOrder] = useState(initialValue?.sort_order ?? nextSortOrder)
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -27,6 +28,7 @@ function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [],
     onSave({
       title: taskTitle.trim(),
       description: description.trim(),
+      sort_order: Number(sortOrder),
       ...(showProjectSelector ? { project_id: projectId || null } : {}),
     })
   }
@@ -54,6 +56,19 @@ function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [],
           value={taskTitle}
           onChange={(event) => setTaskTitle(event.target.value)}
           placeholder="Enter task title"
+          className="mt-2 w-full border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
+        />
+
+        <label className="mt-5 block text-xs font-medium text-neutral-400">
+          Sort Number
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          required
+          value={sortOrder}
+          onChange={(event) => setSortOrder(event.target.value)}
           className="mt-2 w-full border border-neutral-800 bg-[#090A0A] px-4 py-3 text-sm outline-none focus:border-red-500"
         />
 
@@ -106,6 +121,280 @@ function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [],
             className="bg-red-600 px-5 py-2.5 text-sm font-semibold transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save Task'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+
+function BulkSubtaskForm({
+  parentTask,
+  initialSortOrder,
+  reservedSortOrders,
+  onSave,
+  onClose,
+  saving,
+}) {
+  const [rows, setRows] = useState([
+    { title: '', sort_order: initialSortOrder },
+    { title: '', sort_order: initialSortOrder + 1 },
+    { title: '', sort_order: initialSortOrder + 2 },
+  ])
+  const [error, setError] = useState('')
+
+  function updateRow(index, field, value) {
+    setRows((current) => current.map((row, i) =>
+      i === index ? { ...row, [field]: value } : row
+    ))
+    setError('')
+  }
+
+  function submit(event) {
+    event.preventDefault()
+
+    const items = rows
+      .filter((row) => row.title.trim())
+      .map((row) => ({
+        title: row.title.trim(),
+        sort_order: Number(row.sort_order),
+      }))
+
+    if (!items.length) {
+      setError('Enter at least one subtask title.')
+      return
+    }
+
+    const numbers = items.map((item) => item.sort_order)
+
+    if (numbers.some((number) => !Number.isInteger(number) || number < 0)) {
+      setError('Sort numbers must be non-negative whole numbers.')
+      return
+    }
+
+    if (new Set(numbers).size !== numbers.length) {
+      setError('New subtasks must have different sort numbers.')
+      return
+    }
+
+    if (numbers.some((number) => reservedSortOrders.includes(number))) {
+      setError('A sort number is already used by an existing sibling.')
+      return
+    }
+
+    onSave(items)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[105] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
+      <form onSubmit={submit} className="my-8 w-full max-w-2xl border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-semibold text-white">Add Multiple Subtasks</h3>
+            <p className="mt-1 text-xs text-neutral-500">Parent: {parentTask.title}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close">
+            <X size={19} className="text-neutral-500 hover:text-white" />
+          </button>
+        </div>
+
+        <div className="mt-6 space-y-3">
+          {rows.map((row, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <span className="w-6 shrink-0 text-xs text-neutral-600">{index + 1}.</span>
+              <input
+                value={row.title}
+                maxLength={200}
+                onChange={(event) => updateRow(index, 'title', event.target.value)}
+                placeholder="Subtask title"
+                className="min-w-0 flex-1 border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+              />
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={row.sort_order}
+                onChange={(event) => updateRow(index, 'sort_order', event.target.value)}
+                aria-label={`Sort number for subtask ${index + 1}`}
+                className="w-20 border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+              />
+              <button
+                type="button"
+                disabled={rows.length === 1}
+                onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
+                aria-label={`Remove row ${index + 1}`}
+                className="border border-neutral-800 p-2.5 text-neutral-500 hover:text-red-400 disabled:opacity-30"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setRows((current) => [
+            ...current,
+            { title: '', sort_order: initialSortOrder + current.length },
+          ])}
+          className="mt-4 inline-flex items-center gap-2 text-xs text-red-400 hover:text-red-300"
+        >
+          <Plus size={14} />
+          Add another row
+        </button>
+
+        {error && <p className="mt-4 text-xs text-red-300">{error}</p>}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving || !rows.some((row) => row.title.trim())}
+            className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : `Add ${rows.filter((row) => row.title.trim()).length} Subtasks`}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function SortTasksModal({ siblings, onSave, onClose, saving }) {
+  const [rows, setRows] = useState(() => siblings.map((task) => ({
+    id: task.id,
+    title: task.title,
+    sort_order: String(task.sort_order ?? 0),
+    previousSortOrder: task.sort_order ?? 0,
+  })))
+  const [error, setError] = useState('')
+
+  function submit(event) {
+    event.preventDefault()
+
+    const numbers = rows.map((row) => Number(row.sort_order))
+
+    if (numbers.some((number) => !Number.isInteger(number) || number < 0)) {
+      setError('Sort numbers must be non-negative whole numbers.')
+      return
+    }
+
+    if (new Set(numbers).size !== numbers.length) {
+      setError('Every sibling task must have a unique sort number.')
+      return
+    }
+
+    onSave(rows.map((row) => ({
+      id: row.id,
+      sort_order: Number(row.sort_order),
+      previousSortOrder: row.previousSortOrder,
+    })))
+  }
+
+  return (
+    <div className="fixed inset-0 z-[105] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
+      <form onSubmit={submit} className="my-8 w-full max-w-xl border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-white">Sort Subtasks</h3>
+          <button type="button" onClick={onClose} aria-label="Close">
+            <X size={19} className="text-neutral-500 hover:text-white" />
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-neutral-500">Smaller numbers appear first. Give every sibling a unique number.</p>
+
+        <div className="mt-5 space-y-3">
+          {rows.map((row, index) => (
+            <div key={row.id} className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 truncate text-sm text-neutral-300">{row.title}</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={row.sort_order}
+                onChange={(event) => {
+                  setRows((current) => current.map((item, i) =>
+                    i === index ? { ...item, sort_order: event.target.value } : item
+                  ))
+                  setError('')
+                }}
+                aria-label={`Sort number for ${row.title}`}
+                className="w-24 border border-neutral-800 bg-[#090A0A] px-3 py-2.5 text-sm text-white outline-none focus:border-red-500"
+              />
+            </div>
+          ))}
+        </div>
+
+        {error && <p className="mt-4 text-xs text-red-300">{error}</p>}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            {saving ? 'Saving...' : 'Save Order'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function TaskOrderModal({ task, currentPosition, totalSiblings, onSave, onClose, saving }) {
+  const [position, setPosition] = useState(String(currentPosition))
+  const [error, setError] = useState('')
+
+  function submit(event) {
+    event.preventDefault()
+    const number = Number(position)
+
+    if (!Number.isInteger(number) || number < 1 || number > totalSiblings) {
+      setError(`Enter a whole number from 1 to ${totalSiblings}.`)
+      return
+    }
+
+    onSave(number)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[106] flex items-center justify-center bg-black/80 p-4">
+      <form onSubmit={submit} className="w-full max-w-md border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold text-white">Set Task Order</h3>
+          <button type="button" onClick={onClose} aria-label="Close">
+            <X size={19} className="text-neutral-500 hover:text-white" />
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-neutral-500">
+          Set the position of <span className="text-neutral-300">{task.title}</span> among its {totalSiblings} sibling task(s).
+        </p>
+        <label className="mt-5 block text-xs text-neutral-400" htmlFor="task-order-position">
+          Order Number
+        </label>
+        <input
+          id="task-order-position"
+          type="number"
+          min="1"
+          max={totalSiblings}
+          step="1"
+          required
+          value={position}
+          onChange={(event) => {
+            setPosition(event.target.value)
+            setError('')
+          }}
+          className="mt-2 w-full border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+        />
+        {error && <p className="mt-3 text-xs text-red-300">{error}</p>}
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            {saving ? 'Saving...' : 'Save Order'}
           </button>
         </div>
       </form>
@@ -177,12 +466,8 @@ function TaskBranch({
   busyTaskId,
   activityEntries = [],
   activityByTask = {},
-  onTaskDragStart,
-  onTaskDragOver,
-  onTaskDrop,
-  onTaskDragEnd,
-  draggedTaskId,
-  dragOverTaskId,
+  onSort,
+  onOrder,
 }) {
   const [expanded, setExpanded] = useState(true)
   const navigate = useNavigate()
@@ -196,18 +481,7 @@ function TaskBranch({
   return (
     <div className="relative">
       <article
-        draggable={!archived && !busyTaskId && Boolean(task.parent_task_id)}
-        onDragStart={(event) => onTaskDragStart(event, task)}
-        onDragEnd={onTaskDragEnd}
-        onDragOver={(event) => onTaskDragOver(event, task)}
-        onDrop={(event) => onTaskDrop(event, task)}
-        className={`border bg-[#111313] transition ${
-          draggedTaskId === task.id ? 'cursor-grabbing opacity-50' : ''
-        } ${
-          dragOverTaskId === task.id
-            ? 'border-red-500 ring-1 ring-red-500/30'
-            : 'border-neutral-800 hover:border-neutral-700'
-        }`}
+        className="border border-neutral-800 bg-[#111313] transition hover:border-neutral-700"
         style={{ marginLeft: `${Math.min(depth, 5) * 18}px` }}
       >
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -294,21 +568,28 @@ function TaskBranch({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-1 pl-8 sm:pl-0">
-            {task.parent_task_id && (
+            {hasChildren && (
               <button
                 type="button"
+                onClick={() => onSort(task)}
                 disabled={archived || Boolean(busyTaskId)}
-                title="Drag to reorder this subtask"
-                aria-label={`Reorder ${task.title}`}
-                className={`border border-neutral-800 p-2 text-neutral-500 transition hover:border-neutral-600 hover:text-white ${
-                  draggedTaskId === task.id
-                    ? 'cursor-grabbing opacity-40'
-                    : 'cursor-grab'
-                } disabled:cursor-not-allowed disabled:opacity-30`}
+                title="Sort this task's subtasks"
+                className="inline-flex items-center gap-1.5 border border-neutral-800 px-2.5 py-2 text-xs text-neutral-400 transition hover:border-neutral-600 hover:text-white disabled:opacity-40"
               >
-                <GripVertical size={14} />
+                <ListOrdered size={14} />
+                Sort
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => onOrder(task)}
+              disabled={archived || Boolean(busyTaskId)}
+              title="Set this task's position among its siblings"
+              className="inline-flex items-center gap-1.5 border border-neutral-800 px-2.5 py-2 text-xs text-neutral-400 transition hover:border-neutral-600 hover:text-white disabled:opacity-40"
+            >
+              Order
+            </button>
 
             <button
               type="button"
@@ -369,12 +650,8 @@ function TaskBranch({
               busyTaskId={busyTaskId}
               activityEntries={activityByTask[child.id] ?? []}
               activityByTask={activityByTask}
-              onTaskDragStart={onTaskDragStart}
-              onTaskDragOver={onTaskDragOver}
-              onTaskDrop={onTaskDrop}
-              onTaskDragEnd={onTaskDragEnd}
-              draggedTaskId={draggedTaskId}
-              dragOverTaskId={dragOverTaskId}
+              onSort={onSort}
+              onOrder={onOrder}
             />
           ))}
         </div>
@@ -386,9 +663,12 @@ function TaskBranch({
 export default function GoalTaskTree({ goalId, archived = false }) {
   const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
-  const [draggedTaskId, setDraggedTaskId] = useState(null)
-  const [dragOverTaskId, setDragOverTaskId] = useState(null)
-  const [reorderingTasks, setReorderingTasks] = useState(false)
+  const [sortTarget, setSortTarget] = useState(null)
+  const [sortSaving, setSortSaving] = useState(false)
+  const [orderTarget, setOrderTarget] = useState(null)
+  const [orderSaving, setOrderSaving] = useState(false)
+  const [nextSortOrder, setNextSortOrder] = useState(1)
+  const [bulkFormOpen, setBulkFormOpen] = useState(false)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -527,151 +807,27 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     ? Math.round((stats.completed / stats.total) * 100)
     : 0
 
-  function handleTaskDragStart(event, task) {
-    if (archived || reorderingTasks || !task.parent_task_id) {
-      event.preventDefault()
-      return
-    }
-
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', task.id)
-    setDraggedTaskId(task.id)
-  }
-
-  function handleTaskDragOver(event, targetTask) {
-    if (archived || reorderingTasks || !draggedTaskId) return
-
-    const draggedTask = tasks.find((task) => task.id === draggedTaskId)
-
-    // Only allow reordering among subtasks with the same parent.
-    if (
-      !draggedTask ||
-      !draggedTask.parent_task_id ||
-      draggedTask.parent_task_id !== targetTask.parent_task_id ||
-      draggedTask.id === targetTask.id
-    ) {
-      return
-    }
-
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-    setDragOverTaskId(targetTask.id)
-  }
-
-  async function handleTaskDrop(event, targetTask) {
-    event.preventDefault()
-
-    const draggedId =
-      event.dataTransfer.getData('text/plain') || draggedTaskId
-
-    setDragOverTaskId(null)
-
-    if (archived || reorderingTasks || !draggedId) {
-      setDraggedTaskId(null)
-      return
-    }
-
-    const draggedTask = tasks.find((task) => task.id === draggedId)
-
-    if (
-      !draggedTask ||
-      !draggedTask.parent_task_id ||
-      draggedTask.parent_task_id !== targetTask.parent_task_id ||
-      draggedTask.id === targetTask.id
-    ) {
-      setDraggedTaskId(null)
-      return
-    }
-
-    const previousSiblings = tasks
-      .filter(
-        (task) => task.parent_task_id === draggedTask.parent_task_id,
-      )
-      .sort((a, b) => a.sort_order - b.sort_order)
-
-    const reorderedSiblings = [...previousSiblings]
-    const fromIndex = reorderedSiblings.findIndex(
-      (task) => task.id === draggedId,
-    )
-    const toIndex = reorderedSiblings.findIndex(
-      (task) => task.id === targetTask.id,
-    )
-
-    if (fromIndex < 0 || toIndex < 0) {
-      setDraggedTaskId(null)
-      return
-    }
-
-    const [movedTask] = reorderedSiblings.splice(fromIndex, 1)
-    reorderedSiblings.splice(toIndex, 0, movedTask)
-
-    const updates = reorderedSiblings.map((task, index) => ({
-      id: task.id,
-      previousSortOrder: task.sort_order,
-      nextSortOrder: index + 1,
-    }))
-
-    setReorderingTasks(true)
-
-    const results = await Promise.all(
-      updates.map(({ id, nextSortOrder }) =>
-        supabase
-          .from('tasks')
-          .update({ sort_order: nextSortOrder })
-          .eq('id', id),
-      ),
-    )
-
-    const failedUpdate = results.find((result) => result.error)
-
-    if (failedUpdate) {
-      // Attempt to restore the previous database order if a write failed.
-      await Promise.all(
-        updates.map(({ id, previousSortOrder }) =>
-          supabase
-            .from('tasks')
-            .update({ sort_order: previousSortOrder })
-            .eq('id', id),
-        ),
-      )
-
-      showToast(
-        'error',
-        `Could not reorder subtasks: ${failedUpdate.error.message}`,
-      )
-      await loadTasks()
-    } else {
-      const nextOrderById = new Map(
-        updates.map(({ id, nextSortOrder }) => [id, nextSortOrder]),
-      )
-
-      setTasks((currentTasks) =>
-        currentTasks.map((task) =>
-          nextOrderById.has(task.id)
-            ? { ...task, sort_order: nextOrderById.get(task.id) }
-            : task,
-        ),
-      )
-
-      showToast('success', 'Subtask order updated.')
-    }
-
-    setDraggedTaskId(null)
-    setDragOverTaskId(null)
-    setReorderingTasks(false)
-  }
-
-  function handleTaskDragEnd() {
-    setDraggedTaskId(null)
-    setDragOverTaskId(null)
-  }
-
   function openCreateForm(parent = null) {
     if (archived) return
 
+    const siblings = tasks.filter(
+      (task) => task.parent_task_id === (parent?.id ?? null)
+    )
+    const nextOrder = siblings.length
+      ? Math.max(...siblings.map((task) => Number(task.sort_order ?? 0))) + 1
+      : 1
+
+    setNextSortOrder(nextOrder)
     setEditingTask(null)
     setParentTask(parent)
-    setFormOpen(true)
+
+    if (parent) {
+      setFormOpen(false)
+      setBulkFormOpen(true)
+    } else {
+      setBulkFormOpen(false)
+      setFormOpen(true)
+    }
   }
 
   function openEditForm(task) {
@@ -679,6 +835,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
     setEditingTask(task)
     setParentTask(null)
+    setNextSortOrder(Number(task.sort_order ?? 0))
+    setBulkFormOpen(false)
     setFormOpen(true)
   }
 
@@ -733,6 +891,169 @@ export default function GoalTaskTree({ goalId, archived = false }) {
     setParentTask(null)
     setSaving(false)
     await loadTasks()
+  }
+
+
+  async function saveBulkSubtasks(items) {
+    if (!parentTask || archived || saving) return
+
+    setSaving(true)
+
+    const rows = items.map((item) => ({
+      title: item.title,
+      description: '',
+      sort_order: item.sort_order,
+      parent_task_id: parentTask.id,
+      status: 'pending',
+    }))
+
+    const { data: createdTasks, error: insertError } = await supabase
+      .from('tasks')
+      .insert(rows)
+      .select('id')
+
+    if (insertError) {
+      showToast('error', insertError.message)
+      setSaving(false)
+      return
+    }
+
+    const { error: linkError } = await supabase
+      .from('task_goals')
+      .insert(createdTasks.map((task) => ({
+        task_id: task.id,
+        goal_id: goalId,
+      })))
+
+    if (linkError) {
+      await supabase
+        .from('tasks')
+        .delete()
+        .in('id', createdTasks.map((task) => task.id))
+
+      showToast('error', `Could not assign subtasks to the Goal: ${linkError.message}`)
+      setSaving(false)
+      return
+    }
+
+    showToast('success', `${createdTasks.length} subtask(s) created successfully.`)
+    setBulkFormOpen(false)
+    setParentTask(null)
+    setSaving(false)
+    await loadTasks()
+  }
+
+  function openSortForm(task) {
+    if (archived || busyTaskId || sortSaving) return
+    setSortTarget(task)
+  }
+
+  async function saveSiblingSort(updates) {
+    if (archived || sortSaving) return
+
+    setSortSaving(true)
+
+    const results = await Promise.all(
+      updates.map((item) =>
+        supabase
+          .from('tasks')
+          .update({ sort_order: item.sort_order })
+          .eq('id', item.id)
+      )
+    )
+
+    const failed = results.find((result) => result.error)
+
+    if (failed) {
+      await Promise.all(
+        updates.map((item) =>
+          supabase
+            .from('tasks')
+            .update({ sort_order: item.previousSortOrder })
+            .eq('id', item.id)
+        )
+      )
+      showToast('error', `Could not save task order: ${failed.error.message}`)
+    } else {
+      const orderById = new Map(
+        updates.map((item) => [item.id, item.sort_order])
+      )
+
+      setTasks((current) => current.map((task) =>
+        orderById.has(task.id)
+          ? { ...task, sort_order: orderById.get(task.id) }
+          : task
+      ))
+
+      showToast('success', 'Task order updated.')
+      setSortTarget(null)
+    }
+
+    setSortSaving(false)
+  }
+
+  function openOrderForm(task) {
+    if (archived || busyTaskId || orderSaving) return
+    setOrderTarget(task)
+  }
+
+  async function saveTaskOrder(position) {
+    if (!orderTarget || archived || orderSaving) return
+
+    const siblings = tasks
+      .filter((item) => item.parent_task_id === orderTarget.parent_task_id)
+      .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+
+    const currentIndex = siblings.findIndex((item) => item.id === orderTarget.id)
+    if (currentIndex < 0) {
+      showToast('error', 'Could not find this task in its sibling group.')
+      setOrderTarget(null)
+      return
+    }
+
+    const reordered = [...siblings]
+    const [movingTask] = reordered.splice(currentIndex, 1)
+    reordered.splice(position - 1, 0, movingTask)
+
+    const updates = reordered.map((item, index) => ({
+      id: item.id,
+      sort_order: index + 1,
+      previousSortOrder: item.sort_order ?? 0,
+    }))
+
+    setOrderSaving(true)
+
+    const results = await Promise.all(
+      updates.map((item) =>
+        supabase.from('tasks')
+          .update({ sort_order: item.sort_order })
+          .eq('id', item.id)
+      )
+    )
+
+    const failed = results.find((result) => result.error)
+
+    if (failed) {
+      await Promise.all(
+        updates.map((item) =>
+          supabase.from('tasks')
+            .update({ sort_order: item.previousSortOrder })
+            .eq('id', item.id)
+        )
+      )
+      showToast('error', `Could not save task order: ${failed.error.message}`)
+    } else {
+      const orderById = new Map(updates.map((item) => [item.id, item.sort_order]))
+      setTasks((current) => current.map((item) =>
+        orderById.has(item.id)
+          ? { ...item, sort_order: orderById.get(item.id) }
+          : item
+      ))
+      showToast('success', 'Task position updated.')
+      setOrderTarget(null)
+    }
+
+    setOrderSaving(false)
   }
 
   function toggleTask(task) {
@@ -971,12 +1292,8 @@ export default function GoalTaskTree({ goalId, archived = false }) {
                 busyTaskId={busyTaskId}
                 activityEntries={activityByTask[task.id] ?? []}
                 activityByTask={activityByTask}
-                onTaskDragStart={handleTaskDragStart}
-                onTaskDragOver={handleTaskDragOver}
-                onTaskDrop={handleTaskDrop}
-                onTaskDragEnd={handleTaskDragEnd}
-                draggedTaskId={draggedTaskId}
-                dragOverTaskId={dragOverTaskId}
+                onSort={openSortForm}
+                onOrder={openOrderForm}
               />
             ))}
           </div>
@@ -995,6 +1312,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           }
           initialValue={editingTask}
           projects={projects}
+          nextSortOrder={nextSortOrder}
           showProjectSelector={!parentTask && (!editingTask || !editingTask.parent_task_id)}
           onSave={saveTask}
           onClose={() => {
@@ -1005,6 +1323,54 @@ export default function GoalTaskTree({ goalId, archived = false }) {
           saving={saving}
         />
       )}
+      {bulkFormOpen && parentTask && (
+        <BulkSubtaskForm
+          key={parentTask.id}
+          parentTask={parentTask}
+          initialSortOrder={nextSortOrder}
+          reservedSortOrders={tasks
+            .filter((task) => task.parent_task_id === parentTask.id)
+            .map((task) => Number(task.sort_order ?? 0))}
+          onSave={saveBulkSubtasks}
+          onClose={() => {
+            setBulkFormOpen(false)
+            setParentTask(null)
+          }}
+          saving={saving}
+        />
+      )}
+
+      {sortTarget && (
+        <SortTasksModal
+          key={sortTarget.id}
+          siblings={tasks
+            .filter((task) => task.parent_task_id === sortTarget.id)
+            .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))}
+          onSave={saveSiblingSort}
+          onClose={() => setSortTarget(null)}
+          saving={sortSaving}
+        />
+      )}
+
+      {orderTarget && (() => {
+        const siblings = tasks
+          .filter((task) => task.parent_task_id === orderTarget.parent_task_id)
+          .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+        const currentPosition = siblings.findIndex((task) => task.id === orderTarget.id) + 1
+
+        return (
+          <TaskOrderModal
+            key={orderTarget.id}
+            task={orderTarget}
+            currentPosition={currentPosition}
+            totalSiblings={siblings.length}
+            onSave={saveTaskOrder}
+            onClose={() => setOrderTarget(null)}
+            saving={orderSaving}
+          />
+        )
+      })()}
+
       {statusTarget?.status === 'completed' && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
