@@ -138,9 +138,9 @@ function BulkSubtaskForm({
   saving,
 }) {
   const [rows, setRows] = useState([
-    { title: '', sort_order: initialSortOrder },
-    { title: '', sort_order: initialSortOrder + 1 },
-    { title: '', sort_order: initialSortOrder + 2 },
+    { title: '', description: '', sort_order: initialSortOrder },
+    { title: '', description: '', sort_order: initialSortOrder + 1 },
+    { title: '', description: '', sort_order: initialSortOrder + 2 },
   ])
   const [error, setError] = useState('')
 
@@ -158,6 +158,7 @@ function BulkSubtaskForm({
       .filter((row) => row.title.trim())
       .map((row) => ({
         title: row.title.trim(),
+        description: row.description.trim(),
         sort_order: Number(row.sort_order),
       }))
 
@@ -201,15 +202,24 @@ function BulkSubtaskForm({
 
         <div className="mt-6 space-y-3">
           {rows.map((row, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <span className="w-6 shrink-0 text-xs text-neutral-600">{index + 1}.</span>
-              <input
-                value={row.title}
-                maxLength={200}
-                onChange={(event) => updateRow(index, 'title', event.target.value)}
-                placeholder="Subtask title"
-                className="min-w-0 flex-1 border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
-              />
+            <div key={index} className="flex items-start gap-2">
+              <span className="w-6 shrink-0 pt-3 text-xs text-neutral-600">{index + 1}.</span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <input
+                  value={row.title}
+                  maxLength={200}
+                  onChange={(event) => updateRow(index, 'title', event.target.value)}
+                  placeholder="Subtask title"
+                  className="w-full border border-neutral-800 bg-[#090A0A] px-3 py-3 text-sm text-white outline-none focus:border-red-500"
+                />
+                <textarea
+                  value={row.description}
+                  onChange={(event) => updateRow(index, 'description', event.target.value)}
+                  placeholder="Description (optional)"
+                  rows={2}
+                  className="w-full resize-y border border-neutral-800 bg-[#090A0A] px-3 py-2 text-sm text-white outline-none focus:border-red-500"
+                />
+              </div>
               <input
                 type="number"
                 min="0"
@@ -901,7 +911,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
 
     const rows = items.map((item) => ({
       title: item.title,
-      description: '',
+      description: item.description,
       sort_order: item.sort_order,
       parent_task_id: parentTask.id,
       status: 'pending',
