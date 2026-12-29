@@ -562,7 +562,7 @@ function TaskBranch({
                 </p>
               )}
 
-              {hasChildren && (
+              {hasChildren && !completed && (
                 <div className="mt-3 h-1 max-w-xs overflow-hidden bg-neutral-800">
                   <div
                     className="h-full bg-red-600 transition-all"
