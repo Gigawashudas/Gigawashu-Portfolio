@@ -22,8 +22,8 @@ function AdminLayoutContent() {
   }
 
   return (
-    <div className="min-h-screen text-white md:flex">
-      <aside className="border-b border-neutral-800 bg-[#101212] md:fixed md:inset-y-0 md:left-0 md:flex md:w-56 md:flex-col md:border-b-0 md:border-r">
+    <div className="min-h-screen min-w-0 text-white md:flex">
+      <aside className="min-w-0 border-b border-neutral-800 bg-[#101212] md:fixed md:inset-y-0 md:left-0 md:flex md:w-56 md:flex-col md:border-b-0 md:border-r">
         <div className="border-b border-neutral-800 px-5 py-4">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-red-500">
             Career Journal
@@ -31,7 +31,7 @@ function AdminLayoutContent() {
           <h1 className="mt-1.5 text-lg font-semibold">Admin Workspace</h1>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto p-2 md:flex-1 md:flex-col md:overflow-visible">
+        <nav className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 md:flex md:flex-1 md:flex-col md:overflow-y-auto">
           {navigation.map(({ label, path, icon: Icon, end }) => (
             <NavLink
               key={path}
@@ -62,8 +62,8 @@ function AdminLayoutContent() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 md:ml-56">
-        <header className="flex items-center justify-between border-b border-neutral-800 px-5 py-3 md:px-6">
+      <div className="min-w-0 w-full flex-1 md:ml-56">
+        <header className="flex min-w-0 items-center justify-between gap-3 border-b border-neutral-800 px-3 py-3 sm:px-5 md:px-6">
           <p className="text-xs uppercase tracking-[0.2em] text-neutral-500">
             Management
           </p>
@@ -76,7 +76,7 @@ function AdminLayoutContent() {
           </button>
         </header>
 
-        <main className="p-5 md:p-6">
+        <main className="min-w-0 p-3 sm:p-4 md:p-6">
           <Outlet />
         </main>
       </div>

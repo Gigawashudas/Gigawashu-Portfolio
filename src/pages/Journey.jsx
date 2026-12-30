@@ -477,13 +477,6 @@ export default function Journey() {
                           [goal.id]: nextExpanded,
                         }))
                       }}
-
-                          return {
-                            ...current,
-                            [goal.id]: nextExpanded,
-                          }
-                        })
-                      }
                       aria-expanded={Boolean(expandedRoadmaps[goal.id])}
                       className="mt-8 flex w-full items-center justify-between gap-4 border border-border bg-background/70 px-5 py-4 text-left transition-all hover:border-accent/60 hover:bg-accent/5 group"
                     >

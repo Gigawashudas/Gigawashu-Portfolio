@@ -37,7 +37,7 @@ function TaskForm({ initialValue, onSave, onClose, saving, title, projects = [],
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4">
       <form
         onSubmit={handleSubmit}
-        className="my-8 w-full max-w-xl border border-neutral-800 bg-[#111313] p-6 shadow-2xl"
+        className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto border border-neutral-800 bg-[#111313] p-4 shadow-2xl sm:my-8 sm:p-6"
       >
         <div className="flex items-center justify-between gap-4">
           <h3 className="text-lg font-semibold">{title}</h3>
@@ -189,7 +189,7 @@ function BulkSubtaskForm({
 
   return (
     <div className="fixed inset-0 z-[105] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
-      <form onSubmit={submit} className="my-8 w-full max-w-2xl border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+      <form onSubmit={submit} className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto border border-neutral-800 bg-[#111313] p-4 shadow-2xl sm:my-8 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-semibold text-white">Add Multiple Subtasks</h3>
@@ -306,7 +306,7 @@ function SortTasksModal({ siblings, onSave, onClose, saving }) {
 
   return (
     <div className="fixed inset-0 z-[105] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
-      <form onSubmit={submit} className="my-8 w-full max-w-xl border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+      <form onSubmit={submit} className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto border border-neutral-800 bg-[#111313] p-4 shadow-2xl sm:my-8 sm:p-6">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white">Sort Subtasks</h3>
           <button type="button" onClick={onClose} aria-label="Close">
@@ -371,7 +371,7 @@ function TaskOrderModal({ task, currentPosition, totalSiblings, onSave, onClose,
 
   return (
     <div className="fixed inset-0 z-[106] flex items-center justify-center bg-black/80 p-4">
-      <form onSubmit={submit} className="w-full max-w-md border border-neutral-800 bg-[#111313] p-6 shadow-2xl">
+      <form onSubmit={submit} className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-neutral-800 bg-[#111313] p-4 shadow-2xl sm:my-8 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-lg font-semibold text-white">Set Task Order</h3>
           <button type="button" onClick={onClose} aria-label="Close">
@@ -489,12 +489,12 @@ function TaskBranch({
   const progress = useMemo(() => getLeafStats([task]), [task])
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <article
-        className="border border-neutral-800 bg-[#111313] transition hover:border-neutral-700"
-        style={{ marginLeft: `${Math.min(depth, 5) * 18}px` }}
+        className="min-w-0 w-full border border-neutral-800 bg-[#111313] transition hover:border-neutral-700"
+        
       >
-        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             {hasChildren ? (
               <button
@@ -535,7 +535,7 @@ function TaskBranch({
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className={`text-sm font-medium ${
+                <h4 className={`break-words text-sm font-medium [overflow-wrap:anywhere] ${
                   completed ? 'text-neutral-500 line-through' : 'text-neutral-200'
                 }`}>
                   {task.title}
@@ -557,7 +557,7 @@ function TaskBranch({
               </div>
 
               {task.description && (
-                <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-neutral-500">
+                <p className="mt-2 break-words whitespace-pre-wrap text-xs leading-5 text-neutral-500 [overflow-wrap:anywhere]">
                   {task.description}
                 </p>
               )}
@@ -577,7 +577,7 @@ function TaskBranch({
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-1 pl-8 sm:pl-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-1 pl-8 sm:pl-0 lg:shrink-0">
             {hasChildren && (
               <button
                 type="button"
@@ -645,7 +645,7 @@ function TaskBranch({
       </article>
 
       {hasChildren && expanded && (
-        <div className="mt-2 space-y-2 border-l border-neutral-800 pl-2">
+        <div className="mt-2 min-w-0 space-y-2 border-l border-neutral-800 pl-2 sm:pl-3">
           {task.children.map((child) => (
             <TaskBranch
               key={child.id}
@@ -1393,7 +1393,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="task-status-title"
-            className="my-6 w-full max-w-lg border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
+            className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto border border-neutral-700 bg-[#151818] p-4 shadow-2xl shadow-black/50 sm:my-6 sm:p-6"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-950/40 text-red-400">
               <RefreshCw size={20} />
@@ -1445,7 +1445,7 @@ export default function GoalTaskTree({ goalId, archived = false }) {
             aria-modal="true"
             aria-labelledby="delete-task-title"
             aria-describedby="delete-task-description"
-            className="w-full max-w-md border border-neutral-700 bg-[#151818] p-6 shadow-2xl shadow-black/50"
+            className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-neutral-700 bg-[#151818] p-4 shadow-2xl shadow-black/50 sm:my-8 sm:p-6"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-950/60 text-red-400">
               <Trash2 size={21} />

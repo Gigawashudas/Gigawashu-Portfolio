@@ -1,109 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowUpRight,
   ExternalLink,
-  CalendarDays,
-  Check,
-  Circle,
-  ChevronDown,
-  ChevronRight,
-  History,
-  ListChecks,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import { ProjectProfileDisplay } from '../components/ProjectProfile.jsx'
+import ProjectCover from '../components/ProjectCover.jsx'
 
-const statusLabels = {
-  planned: 'Planned',
-  ongoing: 'Ongoing',
-  completed: 'Completed',
-}
-
-function formatDate(value) {
-  if (!value) return null
-
-  return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-function formatActivityDate(value) {
-  if (!value) return 'Date not recorded'
-
-  return new Intl.DateTimeFormat('en-US', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Dhaka',
-  }).format(new Date(value))
-}
-
-function buildTaskTree(tasks) {
-  const nodes = new Map(
-    tasks.map((task) => [task.id, { ...task, children: [] }]),
-  )
-  const roots = []
-
-  nodes.forEach((node) => {
-    const parent = node.parent_task_id ? nodes.get(node.parent_task_id) : null
-    if (parent) parent.children.push(node)
-    else roots.push(node)
-  })
-
-  function sortNodes(items) {
-    items.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-    items.forEach((item) => sortNodes(item.children))
-  }
-
-  sortNodes(roots)
-  return roots
-}
-
-function getLeafStats(tasks) {
-  let total = 0
-  let completed = 0
-
-  function visit(task) {
-    if (!task.children.length) {
-      total += 1
-      if (task.status === 'completed') completed += 1
-      return
-    }
-
-    task.children.forEach(visit)
-  }
-
-  tasks.forEach(visit)
-  return { total, completed }
-}
-
-function collectActivities(tasks, activityByTask) {
-  const result = []
-
-  function visit(task) {
-    for (const entry of activityByTask[task.id] ?? []) {
-      result.push({
-        ...entry,
-        task_title: task.title,
-      })
-    }
-
-    task.children.forEach(visit)
-  }
-
-  tasks.forEach(visit)
-  return result.sort(
-    (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at),
-  )
-}
-
-
-function isSafeExternalUrl(value) {
+function isSafeUrl(value) {
   if (typeof value !== 'string' || !value.trim()) return false
 
   try {
@@ -114,288 +20,11 @@ function isSafeExternalUrl(value) {
   }
 }
 
-function parseTableContent(content) {
-  if (typeof content !== 'string' || !content.trim()) return []
-
-  const lines = content.trim().split(/\r?\n/).filter(Boolean)
-  const rows = lines.map((line) => {
-    const separator = line.includes('\t') ? '\t' : '|'
-
-    return line
-      .trim()
-      .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split(separator)
-      .map((cell) => cell.trim())
-  })
-
-  return rows.filter((row) =>
-    !row.every((cell) => /^:?-{3,}:?$/.test(cell)),
-  )
-}
-
-function DeliverableContent({ deliverable }) {
-  if (!deliverable) return null
-
-  const blocks = Array.isArray(deliverable.content)
-    ? deliverable.content
-    : []
-
-  return (
-    <article className="mt-5 border border-border p-5">
-      <h3 className="text-sm font-semibold text-text-primary">
-        {deliverable.title}
-      </h3>
-
-      {deliverable.description && (
-        <p className="mt-2 whitespace-pre-wrap text-xs leading-7 text-text-secondary">
-          {deliverable.description}
-        </p>
-      )}
-
-      <div className="mt-4 space-y-5">
-        {blocks.map((block, index) => {
-          const key = block.id ?? `${block.type ?? 'block'}-${index}`
-          const content = typeof block.content === 'string'
-            ? block.content
-            : ''
-
-          if (block.type === 'heading') {
-            return (
-              <h4 key={key} className="text-base font-semibold text-text-primary">
-                {content}
-              </h4>
-            )
-          }
-
-          if (block.type === 'code') {
-            return (
-              <pre
-                key={key}
-                className="overflow-x-auto border border-border bg-black/30 p-4 text-xs leading-6 text-text-secondary"
-              >
-                <code>{content}</code>
-              </pre>
-            )
-          }
-
-          if (block.type === 'table') {
-            const rows = parseTableContent(content)
-
-            if (!rows.length) return null
-
-            return (
-              <div key={key} className="overflow-x-auto border border-border">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-black/10">
-                      {rows[0].map((cell, cellIndex) => (
-                        <th
-                          key={cellIndex}
-                          className="border-r border-border px-3 py-3 font-semibold text-text-primary last:border-r-0"
-                        >
-                          {cell}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.slice(1).map((row, rowIndex) => (
-                      <tr key={rowIndex} className="border-b border-border last:border-b-0">
-                        {rows[0].map((_, cellIndex) => (
-                          <td
-                            key={cellIndex}
-                            className="border-r border-border px-3 py-3 leading-6 text-text-secondary last:border-r-0"
-                          >
-                            {row[cellIndex] ?? ''}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-          }
-
-          if (block.type === 'image') {
-            if (!isSafeExternalUrl(content)) return null
-
-            return (
-              <figure key={key} className="space-y-2">
-                <a href={content} target="_blank" rel="noreferrer">
-                  <img
-                    src={content}
-                    alt={block.alt || block.caption || deliverable.title || 'Project deliverable image'}
-                    loading="lazy"
-                    className="max-h-[520px] max-w-full object-contain"
-                  />
-                </a>
-                {block.caption && (
-                  <figcaption className="text-xs leading-6 text-text-muted">
-                    {block.caption}
-                  </figcaption>
-                )}
-              </figure>
-            )
-          }
-
-          if (block.type === 'file' || block.type === 'link') {
-            if (!content) return null
-
-            const safeUrl = isSafeExternalUrl(content)
-            const label = block.label || content
-
-            return (
-              <div key={key}>
-                {safeUrl ? (
-                  <a
-                    href={content}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 break-all text-xs text-[#E32636] hover:underline"
-                  >
-                    {label} <ExternalLink size={12} />
-                  </a>
-                ) : (
-                  <span className="break-all text-xs text-text-secondary">
-                    {label}
-                  </span>
-                )}
-              </div>
-            )
-          }
-
-          return (
-            <p
-              key={key}
-              className="whitespace-pre-wrap break-words text-sm leading-7 text-text-secondary"
-            >
-              {content}
-            </p>
-          )
-        })}
-      </div>
-    </article>
-  )
-}
-function TaskMethodologyBranch({
-  task,
-  depth = 0,
-  deliverablesByTask = {},
-}) {
-  const [expanded, setExpanded] = useState(true)
-  const hasChildren = task.children.length > 0
-  const completed = task.status === 'completed'
-
-  return (
-    <div className="relative">
-      <div
-        className="flex items-start gap-3 border-b border-border py-4"
-        style={{ marginLeft: `${Math.min(depth, 5) * 16}px` }}
-      >
-        {hasChildren ? (
-          <button
-            type="button"
-            onClick={() => setExpanded((value) => !value)}
-            aria-label={expanded ? 'Collapse task' : 'Expand task'}
-            className="mt-0.5 text-text-muted hover:text-text-primary"
-          >
-            {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-          </button>
-        ) : (
-          <span className="mt-0.5 w-4 shrink-0">
-            {completed
-              ? <Check size={15} className="text-[#E32636]" />
-              : <Circle size={13} className="text-text-muted" />}
-          </span>
-        )}
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className={`text-sm ${completed ? 'text-text-muted' : 'text-text-primary'}`}>
-              {task.title}
-            </h3>
-            <span className="font-mono text-[9px] uppercase tracking-widest text-text-muted">
-              {completed ? 'Completed' : 'Pending'}
-            </span>
-          </div>
-
-          {task.description && (
-            <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-text-secondary">
-              {task.description}
-            </p>
-          )}
-
-          {(deliverablesByTask[task.id] ?? []).map((deliverable) => (
-            <DeliverableContent
-              key={deliverable.id}
-              deliverable={deliverable}
-            />
-          ))}
-        </div>
-      </div>
-
-      {hasChildren && expanded && (
-        <div className="border-l border-border pl-2">
-          {task.children.map((child) => (
-            <TaskMethodologyBranch
-              key={child.id}
-              task={child}
-              depth={depth + 1}
-              deliverablesByTask={deliverablesByTask}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ActivityDetails({ details }) {
-  if (!details || typeof details !== 'object') return null
-
-  const fields = [
-    ['outcome_summary', 'Completion Summary'],
-    ['deliverables', 'Deliverables'],
-    ['evidence', 'Evidence / Links'],
-  ]
-
-  const available = fields.filter(([key]) => details[key])
-
-  if (!available.length) return null
-
-  return (
-    <div className="mt-4 space-y-3">
-      {available.map(([key, label]) => (
-        <div key={key}>
-          <p className="mb-1 font-mono text-[9px] uppercase tracking-widest text-text-muted">
-            {label}
-          </p>
-          <p className="whitespace-pre-wrap break-words text-xs leading-6 text-text-secondary">
-            {details[key]}
-          </p>
-        </div>
-      ))}
-      {details.completion_date && (
-        <p className="text-[10px] text-text-muted">
-          Completion date: {formatDate(details.completion_date)}
-        </p>
-      )}
-    </div>
-  )
-}
-
 function ProjectDetails() {
   const { slug } = useParams()
   const [project, setProject] = useState(null)
-  const [events, setEvents] = useState([])
-  const [taskTree, setTaskTree] = useState([])
-  const [activityByTask, setActivityByTask] = useState({})
-  const [taskDeliverables, setTaskDeliverables] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [taskError, setTaskError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -403,14 +32,9 @@ function ProjectDetails() {
     async function loadProject() {
       setLoading(true)
       setError('')
-      setTaskError('')
       setProject(null)
-      setEvents([])
-      setTaskTree([])
-      setActivityByTask({})
-      setTaskDeliverables([])
 
-      const { data: projectData, error: projectError } = await supabase
+      const { data, error: fetchError } = await supabase
         .from('projects')
         .select('*')
         .eq('slug', slug)
@@ -419,405 +43,184 @@ function ProjectDetails() {
 
       if (!active) return
 
-      if (projectError || !projectData) {
-        setError(projectError?.message || 'This project could not be found.')
-        setLoading(false)
-        return
-      }
-
-      setProject(projectData)
-
-      // Load event links and root tasks concurrently.
-      const [
-        { data: linksData, error: linksError },
-        { data: rootTasks, error: rootError },
-      ] = await Promise.all([
-        supabase
-          .from('event_projects')
-          .select('event_id')
-          .eq('project_id', projectData.id),
-        supabase
-          .from('tasks')
-          .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
-          .eq('project_id', projectData.id)
-          .is('parent_task_id', null)
-          .order('sort_order', { ascending: true }),
-      ])
-
-      if (!active) return
-
-      if (linksError) {
-        setError(linksError.message)
+      if (fetchError || !data) {
+        setError(fetchError?.message || 'This project could not be found.')
       } else {
-        const eventIds = (linksData || []).map((item) => item.event_id)
-
-        if (eventIds.length) {
-          const { data: eventData, error: eventError } = await supabase
-            .from('academic_events')
-            .select('id, title, slug, event_date, category, summary')
-            .in('id', eventIds)
-            .eq('visibility', 'published')
-            .order('event_date', { ascending: false })
-
-          if (!active) return
-
-          if (eventError) setError(eventError.message)
-          else setEvents(eventData || [])
-        }
-      }
-
-
-      if (rootError) {
-        setTaskError(rootError.message)
-        setLoading(false)
-        return
-      }
-
-      const allTasks = [...(rootTasks ?? [])]
-      const loadedIds = new Set(allTasks.map((task) => task.id))
-      let parentIds = allTasks.map((task) => task.id)
-
-      // Recursively load every descendant.
-      while (parentIds.length) {
-        const { data: children, error: childrenError } = await supabase
-          .from('tasks')
-          .select('id, title, description, parent_task_id, project_id, status, sort_order, completed_at, created_at')
-          .in('parent_task_id', parentIds)
-          .order('sort_order', { ascending: true })
-
-        if (!active) return
-
-        if (childrenError) {
-          setTaskError(childrenError.message)
-          break
-        }
-
-        const newChildren = (children ?? []).filter(
-          (task) => !loadedIds.has(task.id),
-        )
-
-        newChildren.forEach((task) => {
-          loadedIds.add(task.id)
-          allTasks.push(task)
-        })
-
-        parentIds = newChildren.map((task) => task.id)
-      }
-
-      setTaskTree(buildTaskTree(allTasks))
-
-      // Activity history and deliverables are independent queries.
-      if (allTasks.length) {
-        const allTaskIds = allTasks.map((task) => task.id)
-
-        const [
-          { data: activityData, error: activityError },
-          { data: deliverableData, error: deliverableError },
-        ] = await Promise.all([
-          supabase
-            .from('task_activity_entries')
-            .select('id, task_id, event_type, details, occurred_at')
-            .in('task_id', allTaskIds)
-            .order('occurred_at', { ascending: false }),
-          supabase
-            .from('task_deliverables')
-            .select('id, task_id, title, description, content, sort_order, created_at')
-            .in('task_id', allTaskIds)
-            .order('sort_order', { ascending: true }),
-        ])
-
-        if (!active) return
-
-        if (activityError) {
-          setTaskError((current) => current || activityError.message)
-        } else {
-          const grouped = {}
-          for (const entry of activityData ?? []) {
-            if (!grouped[entry.task_id]) grouped[entry.task_id] = []
-            grouped[entry.task_id].push(entry)
-          }
-          setActivityByTask(grouped)
-        }
-
-        if (deliverableError) {
-          setTaskError((current) => current || deliverableError.message)
-        } else {
-          setTaskDeliverables(deliverableData ?? [])
-        }
+        setProject(data)
       }
 
       setLoading(false)
     }
 
     loadProject()
-    return () => { active = false }
+
+    return () => {
+      active = false
+    }
   }, [slug])
-
-  const stats = useMemo(() => getLeafStats(taskTree), [taskTree])
-  const progress = stats.total
-    ? Math.round((stats.completed / stats.total) * 100)
-    : 0
-
-  const activityHistory = useMemo(
-    () => collectActivities(taskTree, activityByTask),
-    [taskTree, activityByTask],
-  )
-
-  const deliverablesByTask = useMemo(() => {
-    return taskDeliverables.reduce((grouped, deliverable) => {
-      if (!grouped[deliverable.task_id]) grouped[deliverable.task_id] = []
-      grouped[deliverable.task_id].push(deliverable)
-      return grouped
-    }, {})
-  }, [taskDeliverables])
 
   if (loading) {
     return (
       <main className="page-container min-h-[70vh] py-24 text-sm text-text-muted">
-        Loading project...
+        Loading product...
       </main>
     )
   }
 
-  if (error && !project) {
+  if (error || !project) {
     return (
       <main className="page-container min-h-[70vh] py-24">
-        <p className="text-sm text-[#E32636]">{error}</p>
-        <Link to="/projects" className="mt-8 inline-flex items-center gap-2 text-sm text-text-primary">
-          <ArrowLeft size={16} /> Back to Projects
+        <p className="text-sm text-[#E32636]">
+          {error || 'This project could not be found.'}
+        </p>
+        <Link
+          to="/projects"
+          className="mt-8 inline-flex items-center gap-2 text-sm text-text-primary transition hover:text-[#E32636]"
+        >
+          <ArrowLeft size={16} />
+          Back to Projects
         </Link>
       </main>
     )
   }
 
-  if (!project) return null
+  const profile = project.profile_data ?? {}
+  const repositoryUrl = project.repository_url
+  const releaseUrl = profile.release_url
 
   return (
-    <main className="page-container min-h-[70vh] py-16 sm:py-24">
-      <Link
-        to="/projects"
-        className="mb-16 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted transition-colors hover:text-[#E32636]"
-      >
-        <ArrowLeft size={15} /> All Projects
-      </Link>
-
+    <main className="min-h-screen pb-20">
       <article>
-        <header className="max-w-4xl border-b border-border pb-12">
-          <div className="mb-6 flex flex-wrap items-center gap-5 font-mono text-[10px] uppercase tracking-widest">
-            <span className="text-[#E32636]">
-              {statusLabels[project.status] || project.status}
-            </span>
+        {/* Product hero */}
+        <header className="border-b border-border">
+          <div className="page-container py-12 sm:py-20">
 
-            {project.started_on && (
-              <span className="flex items-center gap-2 text-text-muted">
-                <CalendarDays size={13} />
-                {formatDate(project.started_on)}
-              </span>
-            )}
-          </div>
+            <div className="grid items-center gap-12 lg:grid-cols-[1fr_0.9fr] lg:gap-16">
+              <div>
 
-          <h1 className="font-display text-5xl font-normal leading-[1.02] tracking-tight text-text-primary sm:text-6xl md:text-7xl">
-            {project.title}
-          </h1>
+                <h1 className="font-display text-5xl font-normal leading-[0.98] tracking-tight text-text-primary sm:text-6xl lg:text-7xl">
+                  {project.product_name || project.title}
+                </h1>
 
-          {project.summary && (
-            <p className="mt-8 max-w-2xl text-base leading-8 text-text-secondary">
-              {project.summary}
-            </p>
-          )}
+                {project.product_name && project.title && (
+                  <p className="mt-5 max-w-xl font-display text-xl leading-snug text-text-secondary sm:text-2xl">
+                    {project.title}
+                  </p>
+                )}
 
-          <div className="mt-8 flex flex-wrap gap-6">
-            {project.repository_url && (
-              <a
-                href={project.repository_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
-              >
-                Source Repository <ExternalLink size={14} />
-              </a>
-            )}
+                {project.summary && (
+                  <p className="mt-7 max-w-xl text-sm leading-8 text-text-secondary sm:text-base">
+                    {project.summary}
+                  </p>
+                )}
 
-            {project.live_url && (
-              <a
-                href={project.live_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
-              >
-                Live Project <ArrowUpRight size={15} />
-              </a>
-            )}
+                <div className="mt-9 flex flex-wrap gap-3">
+                  {isSafeUrl(repositoryUrl) && (
+                    <a
+                      href={repositoryUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-3 bg-[#E32636] px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-red-700"
+                    >
+                      <ExternalLink size={16} />
+                      GitHub Repository
+                      <ArrowUpRight size={15} />
+                    </a>
+                  )}
 
-            {project.documentation_url && (
-              <a
-                href={project.documentation_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
-              >
-                Documentation <ExternalLink size={14} />
-              </a>
-            )}
+                  {isSafeUrl(releaseUrl) && (
+                    <a
+                      href={releaseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-3 border border-border px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-text-primary transition hover:border-[#E32636] hover:text-[#E32636]"
+                    >
+                      View Release
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full max-w-[600px] justify-self-center lg:justify-self-end">
+                <ProjectCover project={project} visualOnly />
+              </div>
+            </div>
           </div>
         </header>
 
-        {project.cover_image_url && (
-          <div className="py-12">
-            <img
-              src={project.cover_image_url}
-              alt={project.title}
-              className="max-h-[620px] w-full object-cover"
-            />
-          </div>
-        )}
+        {/* Product description */}
+        {project.description && (
+          <section className="border-b border-border">
+            <div className="page-container grid gap-6 py-14 sm:py-20 md:grid-cols-[0.65fr_1.35fr] md:gap-16">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E32636]">
+                  Product Overview
+                </p>
+              </div>
 
-        <div className="grid gap-14 border-b border-border py-14 md:grid-cols-[1fr_260px] md:gap-20">
-          <section className="max-w-3xl">
-            <h2 className="mb-6 font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-              About this project
-            </h2>
-
-            <div className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
-              {project.description || project.summary || 'No detailed description has been added yet.'}
+              <p className="whitespace-pre-wrap text-sm leading-8 text-text-secondary sm:text-base">
+                {project.description}
+              </p>
             </div>
           </section>
+        )}
 
-          <aside className="space-y-8">
-            {project.technologies?.length > 0 && (
-              <div>
-                <h2 className="mb-4 font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-                  Technologies
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {project.technologies.map((technology) => (
-                    <span
-                      key={technology}
-                      className="border border-border px-3 py-2 font-mono text-[10px] text-text-secondary"
-                    >
-                      {technology}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(project.started_on || project.completed_on) && (
-              <div>
-                <h2 className="mb-4 font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-                  Timeline
-                </h2>
-
-                {project.started_on && (
-                  <p className="text-sm text-text-secondary">
-                    Started: {formatDate(project.started_on)}
-                  </p>
-                )}
-
-                {project.completed_on && (
-                  <p className="mt-2 text-sm text-text-secondary">
-                    Completed: {formatDate(project.completed_on)}
-                  </p>
-                )}
-              </div>
-            )}
-          </aside>
+        {/* Product profile */}
+        <div className="page-container">
+          <ProjectProfileDisplay profile={profile} />
         </div>
 
-        {/* Complete task activity history */}
-        <section className="border-b border-border py-14">
-          <div className="flex items-center gap-3">
-            <History size={17} className="text-[#E32636]" />
-            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-              Task Activity History
-            </h2>
-          </div>
+        {/* Final product CTA */}
+        {(isSafeUrl(repositoryUrl) || isSafeUrl(releaseUrl)) && (
+          <section className="page-container pt-16 sm:pt-24">
+            <div className="relative overflow-hidden border border-border bg-[#090909] px-6 py-12 text-white sm:px-12 sm:py-16">
+              <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-[#E32636]/20" />
+              <div className="pointer-events-none absolute -right-8 -top-16 h-48 w-48 rounded-full border border-[#E32636]/20" />
 
-          {activityHistory.length ? (
-            <div className="mt-8 space-y-0">
-              {activityHistory.map((entry) => {
-                const completed = entry.event_type === 'completed'
+              <div className="relative max-w-2xl">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E32636]">
+                  Explore the project
+                </p>
 
-                return (
-                  <article key={entry.id} className="border-l border-border py-5 pl-5">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className={`font-mono text-[10px] uppercase tracking-widest ${
-                        completed ? 'text-[#E32636]' : 'text-text-muted'
-                      }`}>
-                        {completed ? 'Task completed' : entry.event_type}
-                      </span>
-                      <span className="text-[10px] text-text-muted">
-                        {formatActivityDate(entry.occurred_at)}
-                      </span>
-                    </div>
+                <h2 className="mt-5 font-display text-3xl leading-tight sm:text-5xl">
+                  Interested in the engineering behind it?
+                </h2>
 
-                    <h3 className="mt-2 text-sm font-medium text-text-primary">
-                      {entry.task_title}
-                    </h3>
+                <p className="mt-5 max-w-xl text-sm leading-7 text-neutral-400">
+                  Explore the source code, review the documentation, or access the published release.
+                </p>
 
-                    {entry.event_type === 'reopened' && (
-                      <p className="mt-2 text-xs text-text-secondary">
-                        This task was reopened. Previous completion records remain preserved.
-                      </p>
-                    )}
+                <div className="mt-8 flex flex-wrap gap-3">
+                  {isSafeUrl(repositoryUrl) && (
+                    <a
+                      href={repositoryUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-3 bg-[#E32636] px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-red-700"
+                    >
+                      <ExternalLink size={16} />
+                      Explore on GitHub
+                      <ArrowUpRight size={15} />
+                    </a>
+                  )}
 
-                    <ActivityDetails details={entry.details} />
-                  </article>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="mt-6 text-sm text-text-muted">
-              <ListChecks size={15} className="mr-2 inline" />
-              No task activity has been recorded yet.
-            </p>
-          )}
-        </section>
-
-        <section className="py-14">
-          <h2 className="mb-8 font-mono text-xs uppercase tracking-[0.2em] text-text-muted">
-            Related Events
-          </h2>
-
-          {events.length ? (
-            <div className="divide-y divide-border border-y border-border">
-              {events.map((event) => (
-                <div
-                  key={event.id}
-                  className="flex flex-col justify-between gap-5 py-7 sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <div className="mb-3 flex flex-wrap items-center gap-4 font-mono text-[10px] uppercase tracking-widest text-text-muted">
-                      <span>{formatDate(event.event_date)}</span>
-                      {event.category && <span className="text-[#E32636]">{event.category}</span>}
-                    </div>
-
-                    <h3 className="font-display text-2xl text-text-primary">
-                      {event.title}
-                    </h3>
-
-                    {event.summary && (
-                      <p className="mt-2 max-w-2xl text-sm text-text-secondary">
-                        {event.summary}
-                      </p>
-                    )}
-                  </div>
-
-                  <Link
-                    to={`/events/${event.slug}`}
-                    className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-primary hover:text-[#E32636]"
-                  >
-                    View Event Details <ArrowUpRight size={15} />
-                  </Link>
+                  {isSafeUrl(releaseUrl) && (
+                    <a
+                      href={releaseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 border border-neutral-700 px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-neutral-200 transition hover:border-[#E32636] hover:text-white"
+                    >
+                      Get Release
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
                 </div>
-              ))}
+              </div>
             </div>
-          ) : (
-            <p className="text-sm text-text-muted">
-              No events have been linked to this project.
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </article>
     </main>
   )

@@ -7,6 +7,9 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { useToast } from './ToastContext.jsx'
+import { DEFAULT_PROJECT_PROFILE, ProjectProfileEditor, ProjectProfileDisplay } from '../components/ProjectProfile.jsx'
+import ProjectOverviewEditor from '../components/ProjectOverviewEditor.jsx'
+import ProjectCover from '../components/ProjectCover.jsx'
 
 const statusLabels = {
   planned: 'Planned',
@@ -219,14 +222,18 @@ export default function AdminProjectDetails() {
 
   const [project, setProject] = useState(null)
   const [events, setEvents] = useState([])
+  const [availableEvents, setAvailableEvents] = useState([])
+  const [selectedEventIds, setSelectedEventIds] = useState([])
+  const [editingEvents, setEditingEvents] = useState(false)
+  const [savingEvents, setSavingEvents] = useState(false)
   const [taskTree, setTaskTree] = useState([])
   const [loading, setLoading] = useState(true)
   const [editingDescription, setEditingDescription] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState('')
   const [savingDescription, setSavingDescription] = useState(false)
-  const [editingDocumentation, setEditingDocumentation] = useState(false)
-  const [documentationDraft, setDocumentationDraft] = useState('')
-  const [savingDocumentation, setSavingDocumentation] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [savingOverview, setSavingOverview] = useState(false)
   const [availableDeliverables, setAvailableDeliverables] = useState([])
 
   const loadProject = useCallback(async () => {
@@ -255,12 +262,17 @@ export default function AdminProjectDetails() {
 
     const [
       { data: eventLinks, error: eventLinkError },
+      { data: allEventData, error: allEventsError },
       { data: rootTasks, error: taskError },
     ] = await Promise.all([
       supabase
         .from('event_projects')
         .select('event_id')
         .eq('project_id', projectId),
+      supabase
+        .from('academic_events')
+        .select('id, title, event_date, visibility')
+        .order('event_date', { ascending: false }),
       supabase
         .from('tasks')
         .select('id, title, status, parent_task_id, sort_order')
@@ -270,21 +282,15 @@ export default function AdminProjectDetails() {
     ])
 
     if (eventLinkError) showToast('error', eventLinkError.message)
+    if (allEventsError) showToast('error', allEventsError.message)
     if (taskError) showToast('error', taskError.message)
 
-    if (eventLinks?.length) {
-      const eventIds = eventLinks.map((item) => item.event_id)
-      const { data: eventData, error: eventsError } = await supabase
-        .from('academic_events')
-        .select('id, title, event_date, visibility')
-        .in('id', eventIds)
-        .order('event_date', { ascending: false })
-
-      if (eventsError) showToast('error', eventsError.message)
-      setEvents(eventData ?? [])
-    } else {
-      setEvents([])
-    }
+    const linkedEventIds = (eventLinks ?? []).map((item) => item.event_id)
+    setAvailableEvents(allEventData ?? [])
+    setSelectedEventIds(linkedEventIds)
+    setEvents(
+      (allEventData ?? []).filter((event) => linkedEventIds.includes(event.id))
+    )
 
     // Load descendants level-by-level in batches instead of
     // issuing a separate database query for every parent task.
@@ -354,6 +360,55 @@ export default function AdminProjectDetails() {
     setLoading(false)
   }, [projectId, showToast])
 
+  async function saveEventAssociations() {
+    setSavingEvents(true)
+
+    const currentIds = events.map((event) => event.id)
+    const nextIds = [...new Set(selectedEventIds)]
+    const additions = nextIds.filter((id) => !currentIds.includes(id))
+    const removals = currentIds.filter((id) => !nextIds.includes(id))
+
+    if (additions.length) {
+      const { error } = await supabase
+        .from('event_projects')
+        .insert(additions.map((eventId) => ({
+          project_id: projectId,
+          event_id: eventId,
+        })))
+
+      if (error) {
+        showToast('error', `New event links could not be saved: ${error.message}`)
+        setSavingEvents(false)
+        return
+      }
+    }
+
+    if (removals.length) {
+      const { error } = await supabase
+        .from('event_projects')
+        .delete()
+        .eq('project_id', projectId)
+        .in('event_id', removals)
+
+      if (error) {
+        showToast('error', `Some event links could not be removed: ${error.message}`)
+        await loadProject()
+        setSavingEvents(false)
+        return
+      }
+    }
+
+    const updatedEvents = availableEvents.filter(
+      (event) => nextIds.includes(event.id)
+    )
+
+    setEvents(updatedEvents)
+    setSelectedEventIds(nextIds)
+    setEditingEvents(false)
+    setSavingEvents(false)
+    showToast('success', 'Related academic events updated.')
+  }
+
   async function saveDescription() {
     setSavingDescription(true)
 
@@ -376,49 +431,48 @@ export default function AdminProjectDetails() {
     showToast('success', 'Project description updated.')
   }
 
-  async function saveDocumentation() {
-    const value = documentationDraft.trim()
 
-    if (value) {
-      try {
-        const url = new URL(value)
-        const allowedHosts = ['docs.google.com', 'drive.google.com']
-
-        if (
-          url.protocol !== 'https:' ||
-          !allowedHosts.includes(url.hostname)
-        ) {
-          showToast('error', 'Please enter a valid Google Docs or Google Drive HTTPS link.')
-          return
-        }
-      } catch {
-        showToast('error', 'Please enter a valid Google Docs or Google Drive URL.')
-        return
-      }
-    }
-
-    setSavingDocumentation(true)
-
+  async function saveProjectOverview(payload) {
+    setSavingOverview(true)
     const { data, error } = await supabase
       .from('projects')
-      .update({ documentation_url: value })
+      .update(payload)
       .eq('id', projectId)
-      .select('documentation_url')
+      .select('*')
       .single()
 
     if (error) {
       showToast('error', error.message)
-      setSavingDocumentation(false)
-      return
+      setSavingOverview(false)
+      return false
     }
 
-    setProject((current) => ({
-      ...current,
-      documentation_url: data.documentation_url,
-    }))
-    setEditingDocumentation(false)
-    setSavingDocumentation(false)
-    showToast('success', 'Documentation link updated.')
+    setProject(data)
+    showToast('success', 'Project overview updated.')
+    setSavingOverview(false)
+    return true
+  }
+
+  async function saveProfile(profileData) {
+    setSavingProfile(true)
+
+    const { data, error } = await supabase
+      .from('projects')
+      .update({ profile_data: profileData })
+      .eq('id', projectId)
+      .select('profile_data')
+      .single()
+
+    if (error) {
+      showToast('error', error.message)
+      setSavingProfile(false)
+      return false
+    }
+
+    setProject((current) => ({ ...current, profile_data: data.profile_data }))
+    setSavingProfile(false)
+    showToast('success', 'Project profile updated.')
+    return true
   }
 
   useEffect(() => {
@@ -467,7 +521,7 @@ export default function AdminProjectDetails() {
     : 0
 
   return (
-    <section className="space-y-7">
+    <section className="mx-auto w-full max-w-[1440px] space-y-6 pb-12">
       <Link
         to="/admin/projects"
         className="inline-flex items-center gap-2 text-sm text-neutral-400 transition hover:text-white"
@@ -475,7 +529,7 @@ export default function AdminProjectDetails() {
         <ArrowLeft size={16} /> Back to Projects
       </Link>
 
-      <header className="border-b border-neutral-800 pb-7">
+      <header className="relative overflow-hidden border border-neutral-800 bg-[#111313] p-5 sm:p-8 lg:p-10">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`border px-2 py-1 text-[10px] uppercase tracking-wider ${
             project.visibility === 'published'
@@ -489,12 +543,12 @@ export default function AdminProjectDetails() {
           </span>
         </div>
 
-        <h1 className="mt-5 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+        <h1 className="mt-5 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
           {project.title}
         </h1>
 
         {project.summary && (
-          <p className="mt-4 max-w-3xl text-sm leading-7 text-neutral-400">
+          <p className="mt-4 max-w-3xl text-sm leading-7 text-neutral-400 sm:text-base">
             {project.summary}
           </p>
         )}
@@ -502,7 +556,7 @@ export default function AdminProjectDetails() {
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
             to="/admin/projects"
-            className="border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white"
+            className="border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 transition hover:border-[#E32636] hover:text-white"
           >
             Projects list
           </Link>
@@ -510,88 +564,222 @@ export default function AdminProjectDetails() {
             href={`/projects/${project.slug}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white"
+            className="inline-flex items-center gap-2 bg-[#E32636] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
           >
             Public page <ExternalLink size={14} />
           </a>
         </div>
       </header>
 
-      {project.cover_image_url && (
-        <div className="overflow-hidden border border-neutral-800 bg-[#111313]">
-          <img
-            src={project.cover_image_url}
-            alt={`${project.title} cover`}
-            className="max-h-[420px] w-full object-cover"
-          />
+      <nav className="sticky top-0 z-30 -mx-1 border-y border-neutral-800 bg-[#090A0A]/95 px-1 py-2 backdrop-blur-md" aria-label="Project sections"><div className="flex gap-1 overflow-x-auto">
+        {[
+          ['overview', 'Overview'],
+          ['profile-editor', 'Portfolio Profile'],
+          ['profile-preview', 'Saved Preview'],
+          ['tasks-section', 'Tasks & Deliverables'],
+          ['events-section', 'Academic Events'],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="shrink-0 border border-transparent px-3 py-2.5 text-xs text-neutral-400 transition hover:border-neutral-700 hover:bg-neutral-900 hover:text-white"
+          >
+            {label}
+          </a>
+        ))}
+      </div></nav>
+
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(280px,420px)]">
+        <ProjectOverviewEditor
+          project={project}
+          onSave={saveProjectOverview}
+          saving={savingOverview}
+        />
+
+        <div className="xl:sticky xl:top-24">
+          <ProjectCover project={project} />
         </div>
-      )}
+      </div>
 
-      <div className="grid gap-7 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-7">
-          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-white">Project Description</h2>
+          <section id="profile-editor" className="scroll-mt-24 border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-white">Portfolio Project Profile</h2>
+                <p className="mt-2 text-xs leading-6 text-neutral-500">
+                  Manage the highlights, features, benchmark results, engineering quality and resource links displayed on the public project page.
+                </p>
+              </div>
 
-              {!editingDescription && (
+              {editingProfile ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setDescriptionDraft(project.description ?? '')
-                    setEditingDescription(true)
-                  }}
-                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white"
+                  onClick={() => setEditingProfile(false)}
+                  disabled={savingProfile}
+                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white disabled:opacity-50"
                 >
-                  <Pencil size={13} /> Edit Description
+                  <X size={13} /> Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(true)}
+                  className="inline-flex items-center gap-2 border border-[#E32636] px-3 py-2 text-xs text-white transition hover:bg-[#E32636]"
+                >
+                  <Pencil size={13} /> Edit Profile
                 </button>
               )}
             </div>
 
-            {editingDescription ? (
-              <div className="mt-4 space-y-3">
-                <textarea
-                  value={descriptionDraft}
-                  onChange={(event) => setDescriptionDraft(event.target.value)}
-                  rows={9}
-                  placeholder="Write the project description..."
-                  className="w-full resize-y border border-neutral-700 bg-[#0b0d0d] p-4 text-sm leading-7 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-neutral-500"
-                />
+            {editingProfile ? (
+              <ProjectProfileEditor
+                initialData={
+                  project.profile_data && Object.keys(project.profile_data).length
+                    ? project.profile_data
+                    : (
+                      project.repository_url === 'https://github.com/Gigawashudas/High-Performance-Data-Processing-Framework'
+                      || project.title === 'High-Performance Data Processing Framework'
+                    )
+                      ? DEFAULT_PROJECT_PROFILE
+                      : {}
+                }
+                onSave={async (profileData) => {
+                  const saved = await saveProfile(profileData)
+                  if (saved) setEditingProfile(false)
+                  return saved
+                }}
+                saving={savingProfile}
+              />
+            ) : (
+              <div id="profile-preview" className="scroll-mt-24">
+                {project.profile_data && Object.keys(project.profile_data).length ? (
+                  <ProjectProfileDisplay profile={project.profile_data} />
+                ) : (
+                  <p className="border border-dashed border-neutral-700 p-6 text-center text-sm text-neutral-500">
+                    No saved profile yet. Select Edit Profile to create one.
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
 
-                <div className="flex flex-wrap items-center gap-2">
+          <section id="tasks-section" className="scroll-mt-24 border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E32636]">Execution</p>
+                <h2 className="mt-2 text-lg font-semibold text-white">Tasks & Deliverables</h2>
+                <p className="mt-2 text-xs leading-6 text-neutral-500">
+                  Review the project task hierarchy and open a task to manage its details and deliverable versions.
+                </p>
+              </div>
+              <span className="border border-neutral-700 px-3 py-2 text-xs text-neutral-400">
+                {stats.total} tasks · {availableDeliverables.length} deliverables
+              </span>
+            </div>
+
+            {projectTasks.length ? (
+              <div className="space-y-3">
+                {projectTasks.map((task) => (
+                  <TaskNode
+                    key={task.id}
+                    task={task}
+                    deliverablesByTask={deliverablesByTask}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="border border-dashed border-neutral-700 p-6 text-center text-sm text-neutral-500">
+                No project tasks found.
+              </p>
+            )}
+          </section>
+
+          <section id="events-section" className="scroll-mt-24 border border-neutral-800 bg-[#111313] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-white">Related Academic Events</h2>
+                <p className="mt-2 text-xs text-neutral-500">
+                  Link or unlink academic events associated with this project.
+                </p>
+              </div>
+
+              {!editingEvents && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedEventIds(events.map((event) => event.id))
+                    setEditingEvents(true)
+                  }}
+                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 transition hover:border-red-500 hover:text-white"
+                >
+                  <Pencil size={13} /> Edit Events
+                </button>
+              )}
+            </div>
+
+            {editingEvents ? (
+              <div className="mt-5 space-y-4">
+                {availableEvents.length ? (
+                  <div className="max-h-80 space-y-1 overflow-y-auto border border-neutral-800 p-3">
+                    {availableEvents.map((event) => (
+                      <label
+                        key={event.id}
+                        className="flex cursor-pointer items-center gap-3 border-b border-neutral-800/70 py-3 last:border-0"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedEventIds.includes(event.id)}
+                          onChange={(change) => {
+                            setSelectedEventIds((current) =>
+                              change.target.checked
+                                ? [...current, event.id]
+                                : current.filter((id) => id !== event.id)
+                            )
+                          }}
+                          className="h-4 w-4 accent-red-600"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm text-neutral-200">
+                            {event.title}
+                          </span>
+                          <span className="mt-1 block text-xs text-neutral-500">
+                            {formatDate(event.event_date)} · {event.visibility}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="border border-neutral-800 p-4 text-sm text-neutral-500">
+                    No academic events available. Create an event first.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={saveDescription}
-                    disabled={savingDescription}
-                    className="inline-flex items-center gap-2 bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={saveEventAssociations}
+                    disabled={savingEvents}
+                    className="inline-flex items-center gap-2 bg-red-600 px-5 py-3 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-50"
                   >
                     <Save size={14} />
-                    {savingDescription ? 'Saving...' : 'Save Description'}
+                    {savingEvents ? 'Saving...' : 'Save Events'}
                   </button>
-
                   <button
                     type="button"
                     onClick={() => {
-                      setEditingDescription(false)
-                      setDescriptionDraft(project.description ?? '')
+                      setSelectedEventIds(events.map((event) => event.id))
+                      setEditingEvents(false)
                     }}
-                    disabled={savingDescription}
-                    className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 transition hover:border-neutral-500 hover:text-white disabled:opacity-50"
+                    disabled={savingEvents}
+                    className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-3 text-xs text-neutral-300 hover:text-white disabled:opacity-50"
                   >
                     <X size={14} /> Cancel
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-neutral-400">
-                {project.description || 'No full description has been added yet.'}
-              </div>
-            )}
-          </section>
-
-          <section className="border border-neutral-800 bg-[#111313] p-5 sm:p-7">
-            <h2 className="text-lg font-semibold text-white">Related Academic Events</h2>
-
-            {events.length ? (
+            ) : events.length ? (
               <div className="mt-4 divide-y divide-neutral-800">
                 {events.map((event) => (
                   <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -613,7 +801,7 @@ export default function AdminProjectDetails() {
           </section>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-4 xl:sticky xl:top-20">
           <section className="border border-neutral-800 bg-[#111313] p-5">
             <h2 className="text-lg font-semibold text-white">Project Information</h2>
 
@@ -644,78 +832,21 @@ export default function AdminProjectDetails() {
             </div>
           </section>
 
+
           <section className="border border-neutral-800 bg-[#111313] p-5">
             <h2 className="text-lg font-semibold text-white">Project Links</h2>
-
             <div className="mt-4 space-y-4">
               {project.repository_url && (
                 <a href={project.repository_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-neutral-400 hover:text-white">
                   <Code2 size={15} /> Repository <ExternalLink size={13} />
                 </a>
               )}
-
               {project.live_url && (
                 <a href={project.live_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-neutral-400 hover:text-white">
                   <FolderKanban size={15} /> Live project <ExternalLink size={13} />
                 </a>
               )}
-
-              {project.documentation_url && !editingDocumentation && (
-                <a href={project.documentation_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm text-emerald-400 hover:text-emerald-300">
-                  <ExternalLink size={15} /> Documentation
-                </a>
-              )}
-
-              {editingDocumentation ? (
-                <div className="space-y-3 border-t border-neutral-800 pt-4">
-                  <label className="block text-xs text-neutral-400">
-                    Google Docs / Google Drive URL
-                  </label>
-                  <input
-                    type="url"
-                    value={documentationDraft}
-                    onChange={(event) => setDocumentationDraft(event.target.value)}
-                    placeholder="https://docs.google.com/document/d/..."
-                    className="w-full border border-neutral-700 bg-[#0b0d0d] px-3 py-3 text-sm text-neutral-200 outline-none focus:border-neutral-500"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={saveDocumentation}
-                      disabled={savingDocumentation}
-                      className="inline-flex items-center gap-2 bg-emerald-600 px-4 py-2.5 text-xs text-white hover:bg-emerald-500 disabled:opacity-50"
-                    >
-                      <Save size={14} />
-                      {savingDocumentation ? 'Saving...' : 'Save Link'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingDocumentation(false)
-                        setDocumentationDraft(project.documentation_url ?? '')
-                      }}
-                      disabled={savingDocumentation}
-                      className="inline-flex items-center gap-2 border border-neutral-700 px-4 py-2.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-50"
-                    >
-                      <X size={14} /> Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDocumentationDraft(project.documentation_url ?? '')
-                    setEditingDocumentation(true)
-                  }}
-                  className="inline-flex items-center gap-2 border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 hover:text-white"
-                >
-                  <Pencil size={13} />
-                  {project.documentation_url ? 'Edit Documentation Link' : 'Add Documentation Link'}
-                </button>
-              )}
-
-              {!project.repository_url && !project.live_url && !project.documentation_url && (
+              {!project.repository_url && !project.live_url && (
                 <p className="text-sm text-neutral-500">No external links added.</p>
               )}
             </div>

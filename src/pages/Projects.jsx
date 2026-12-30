@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CalendarDays } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import ProjectCover from '../components/ProjectCover.jsx'
 
 const statusLabels = {
   planned: 'Planned',
@@ -98,11 +99,19 @@ export default function Projects() {
           {projects.map((project, index) => (
             <article
               key={project.id}
-              className="grid gap-5 py-9 md:grid-cols-[100px_1fr_auto] md:items-start md:gap-10"
+              className="grid gap-5 py-9 md:grid-cols-[44px_minmax(0,220px)_minmax(0,1fr)_auto] md:items-center md:gap-8"
             >
               <span className="font-mono text-xs text-text-muted">
                 {String(index + 1).padStart(2, '0')}
               </span>
+
+              <Link
+                to={`/projects/${project.slug}`}
+                className="block min-w-0 overflow-hidden"
+                aria-label={`View ${project.title}`}
+              >
+                <ProjectCover project={project} compact />
+              </Link>
 
               <div className="min-w-0">
                 <div className="mb-4 flex flex-wrap items-center gap-4 font-mono text-[10px] uppercase tracking-widest text-text-muted">
